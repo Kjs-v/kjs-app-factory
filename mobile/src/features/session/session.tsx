@@ -8,7 +8,7 @@ import { call, isOffline, loadTokens, onSignedOut, setTokens, signedInAs } from 
 import { confirm } from "@/core/clock";
 import { client } from "@/core/query";
 import { store } from "@/core/store";
-import { LanguageContext, phoneLanguage, type Language } from "@/core/words";
+import { LanguageContext, isLanguage, type Language } from "@/core/words";
 import { flush, onQueueChange, tidy, waitingCount } from "@/features/punch/queue";
 
 type State = { step: "loading" | "out" | "in"; me: Me | null; offline: boolean; waiting: number; problem: unknown };
@@ -29,7 +29,7 @@ export const version = Constants.expoConfig?.version ?? "0.0.0";
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ step: "loading", me: null, offline: false, waiting: 0, problem: null });
-  const [lang, setLangState] = useState<Language>(phoneLanguage());
+  const [lang, setLangState] = useState<Language>("en");
   const who = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -64,7 +64,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const saved = await store.get("language");
-        if (saved === "en" || saved === "hi") setLangState(saved);
+        if (isLanguage(saved)) setLangState(saved);
         if (!(await loadTokens())) return setState((s) => ({ ...s, step: "out" }));
         const last = await store.get("me");
         if (last) {

@@ -1,8 +1,10 @@
-// All words, English and Hindi side by side. A missing one is a type error, so nothing stays untranslated.
-import { getLocales } from "expo-localization";
+// All words, English and Hindi side by side; Telugu is in words.te.ts. A missing one is a type error, so nothing stays untranslated.
 import { createContext, useContext } from "react";
+import { TE } from "./words.te";
 
-export type Language = "en" | "hi";
+export type Language = "en" | "hi" | "te";
+export const LANGUAGES: { key: Language; name: string }[] = [{ key: "en", name: "English" }, { key: "hi", name: "हिन्दी" }, { key: "te", name: "తెలుగు" }];
+export const isLanguage = (v: unknown): v is Language => LANGUAGES.some((l) => l.key === v);
 const W = {
   // General
   loading: ["Loading", "लोड हो रहा है"], retry: ["Try again", "फिर से कोशिश करें"], close: ["Close", "बंद करें"], cancel: ["Cancel", "रद्द करें"], next: ["Continue", "आगे बढ़ें"],
@@ -67,9 +69,8 @@ export type Word = keyof typeof W;
 type Values = Record<string, string | number>;
 export const has = (k: string): k is Word => k in W;
 export function say(lang: Language, key: Word, values: Values = {}): string {
-  return W[key][lang === "hi" ? 1 : 0].replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
+  return (lang === "te" ? TE[key] : W[key][lang === "hi" ? 1 : 0]).replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 }
-export const phoneLanguage = (): Language => (getLocales()[0]?.languageCode === "hi" ? "hi" : "en");
 
 export const LanguageContext = createContext<{ lang: Language; setLang: (l: Language) => void }>({ lang: "en", setLang: () => {} });
 export function useWords() {
@@ -86,8 +87,9 @@ export function useWords() {
 
 // India time by our own sum. Old Android phones have no time-zone data for Intl, and India has no summer time.
 const SHIFT = 330 * 60_000;
-const DAYS = { en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], hi: ["रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"] };
-const MONTHS = { en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], hi: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"] };
+const DAYS = { en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], hi: ["रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"], te: ["ఆది", "సోమ", "మంగళ", "బుధ", "గురు", "శుక్ర", "శని"] };
+const MONTHS = { en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], hi: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"], te: ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"] };
+const UNITS = { en: { h: "h", min: "m", m: "m", km: "km" }, hi: { h: " घं", min: " मि", m: "मी", km: "किमी" }, te: { h: " గం", min: " ని", m: "మీ", km: "కిమీ" } };
 const two = (n: number) => String(n).padStart(2, "0");
 export const india = (d: Date) => new Date(d.getTime() + SHIFT);
 export const indiaDay = (d: Date = new Date()) => india(d).toISOString().slice(0, 10);
@@ -99,7 +101,7 @@ export function formats(lang: Language) {
     time: indiaTime,
     day: (v: string) => { const d = new Date(`${v}T00:00:00Z`); return `${DAYS[lang][d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`; },
     month: (m: string) => { const [y, n = "1"] = m.split("-"); return `${MONTHS[lang][Number(n) - 1]} ${y}`; },
-    hours: (m: number) => (lang === "hi" ? `${Math.floor(m / 60)} घं ${two(m % 60)} मि` : `${Math.floor(m / 60)}h ${two(m % 60)}m`),
-    metres: (m: number) => (m < 1000 ? `${Math.round(m)} ${lang === "hi" ? "मी" : "m"}` : `${(m / 1000).toFixed(1)} ${lang === "hi" ? "किमी" : "km"}`),
+    hours: (m: number) => `${Math.floor(m / 60)}${UNITS[lang].h} ${two(m % 60)}${UNITS[lang].min}`,
+    metres: (m: number) => (m < 1000 ? `${Math.round(m)} ${UNITS[lang].m}` : `${(m / 1000).toFixed(1)} ${UNITS[lang].km}`),
   };
 }

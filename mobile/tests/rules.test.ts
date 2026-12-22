@@ -1,12 +1,12 @@
 import { fits } from "@/core/clock";
 import { check, distance } from "@/core/geo";
-import { indiaDay, indiaTime, moment, moveMonth, say } from "@/core/words";
+import { TE } from "@/core/words.te";
+import { formats, indiaDay, indiaTime, moment, moveMonth, say, type Word } from "@/core/words";
 import { state } from "@/features/punch/last";
 
 jest.mock("@/features/punch/queue", () => ({ onQueueChange: () => () => {}, tell: () => {} }));
 jest.mock("expo-device", () => ({}));
 jest.mock("@/core/store", () => ({ store: {} }));
-jest.mock("expo-localization", () => ({ getLocales: () => [{ languageCode: "hi" }] }));
 
 const site = { lat: 26.8467, lng: 80.9462, radius_m: 100, gps_tolerance_m: 30, max_accuracy_m: 100 };
 const at = (metres: number, accuracy_m: number | null = 10, fake = false) => ({ lat: site.lat + metres / 111_195, lng: site.lng, accuracy_m, fake });
@@ -23,7 +23,17 @@ test("India time on any phone", () => {
   expect(moment("2026-12-31", "06:00", 1)).toBe("2027-01-01T00:30:00.000Z");
   expect([moveMonth("2026-12", 1), moveMonth("2026-01", -1), moveMonth("2026-03", -1)]).toEqual(["2027-01", "2025-12", "2026-02"]);
 });
-test("words", () => expect(say("hi", "waiting_n", { n: 3 })).toContain("3"));
+test("words", () => {
+  expect(say("hi", "waiting_n", { n: 3 })).toContain("3");
+  expect(formats("te").hours(125)).toBe("2 గం 05 ని");
+});
+test("every language keeps the names and numbers of a sentence", () => {
+  const slots = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? "").sort();
+  const seen: Record<string, string[]> = {};
+  const values = new Proxy({}, { get: (_, k) => `{${String(k)}}` });
+  for (const k of Object.keys(TE) as Word[]) for (const l of ["en", "hi", "te"] as const) seen[`${k}.${l}`] = slots(say(l, k, values));
+  for (const k of Object.keys(TE)) expect([k, seen[`${k}.hi`], seen[`${k}.te`]]).toEqual([k, seen[`${k}.en`], seen[`${k}.en`]]);
+});
 test("in or out", () => {
   const now = Date.parse("2026-12-22T12:00:00Z");
   const last = (kind: "in" | "out", v: string) => ({ employee: "e", kind, at: v });

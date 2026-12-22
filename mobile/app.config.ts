@@ -31,7 +31,6 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-sqlite",
     "expo-secure-store",
-    "expo-localization",
     ["expo-splash-screen", { image: "./assets/icon-front.png", backgroundColor: "#0B6B57", imageWidth: 180 }],
     [
       "expo-location",
