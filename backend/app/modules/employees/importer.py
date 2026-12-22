@@ -130,7 +130,7 @@ async def _sort(
                 and (boss is None or boss.status == "left")
             ):
                 why = f"supervisor {row.supervisor_code} not found"
-            elif old is not None and old.status == "left":
+            elif old is not None and (old.status == "left" or (old.left_on and old.left_on < today)):
                 why = "this person has left. IDs are never used twice"
             elif old is not None and old.joined_on != row.joined_on:
                 why = "the joining date is different. Change it on the person's page"
@@ -188,7 +188,9 @@ def _out(run: EmployeeImport) -> ImportOut:
 
 
 async def preview(db: AsyncSession, me: Me, data: bytes) -> ImportOut:
-    good, rejected = await _sort(db, me, read_csv(data))
+    raw = read_csv(data)
+    given = [c for c in COLUMNS if c in raw[0]]  # saving must know which columns were not in the file
+    good, rejected = await _sort(db, me, raw)
     counts = Counter(state for state, _ in good)
     run = EmployeeImport(
         file_sha256=hashlib.sha256(data).hexdigest(),
@@ -201,7 +203,7 @@ async def preview(db: AsyncSession, me: Me, data: bytes) -> ImportOut:
             "same": counts["same"],
             "rejected": len(rejected),
         },
-        rows=[{"change": state, **row.model_dump(mode="json")} for state, row in good],
+        rows=[{"change": state, "given": given, **row.model_dump(mode="json")} for state, row in good],
     )
     db.add(run)
     await db.commit()
@@ -215,7 +217,7 @@ async def save(db: AsyncSession, me: Me, import_id: uuid.UUID) -> ImportOut:
     if run.state != "preview":
         raise conflict("already_done", "This import is already finished.")
     # Things may have changed since the preview, so decide again
-    raw = [{k: "" if r.get(k) is None else str(r[k]) for k in COLUMNS} for r in run.rows]
+    raw = [{k: "" if r.get(k) is None else str(r[k]) for k in r["given"]} for r in run.rows]
     good, rejected = await _sort(db, me, raw) if raw else ([], [])
     if rejected:
         raise conflict(

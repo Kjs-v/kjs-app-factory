@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any
 
 from fastapi import Depends, Request
-from sqlalchemy import ColumnElement, false, or_, select, true
+from sqlalchemy import ColumnElement, Date, false, func, literal, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
@@ -68,7 +68,14 @@ class Me:
             if grant.scope == "own":
                 parts.append(employee_id == self.id)
                 continue
-            now = select(Assignment.employee_id).where(Assignment.valid.contains(clock.today()))
+            # Somebody who left still belongs to their last team, so open punches can be decided there
+            today = literal(clock.today(), Date)
+            on = func.least(today, func.coalesce(Employee.left_on, today), type_=Date)
+            now = (
+                select(Assignment.employee_id)
+                .join(Employee, Employee.id == Assignment.employee_id)
+                .where(Assignment.valid.contains(on))
+            )
             where = (
                 Assignment.supervisor_id == self.id
                 if grant.scope == "team"

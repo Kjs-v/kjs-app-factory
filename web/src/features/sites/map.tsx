@@ -22,7 +22,7 @@ export function SiteMap({ point, radius, onMove }: { point: Point | null; radius
     void import("leaflet").then((L) => {
       if (gone || !box.current || map.current) return;
       const { point: p, radius: r } = latest.current;
-      const m = L.map(box.current).setView(p ?? [22.8, 79.5], p ? 16 : 5);
+      const m = L.map(box.current, { zoomAnimation: false }).setView(p ?? [22.8, 79.5], p ? 16 : 5);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
       const at = p ?? { lat: 0, lng: 0 };
       const ring = L.circle(at, { radius: r, color: "#0b6b57", weight: 2, fillOpacity: 0.15, interactive: false });

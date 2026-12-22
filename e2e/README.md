@@ -10,3 +10,5 @@ The phone test needs the browser build first, in `mobile`:
 
     set EXPO_PUBLIC_API_URL=http://localhost:8000
     npx expo export -p web --output-dir dist/web
+
+ADMIN1 can ask for five codes in 15 minutes, so the web test can run about once in that time. Restarting the API clears the counter in development.

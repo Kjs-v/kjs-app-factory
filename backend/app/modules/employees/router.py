@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_db
 from app.core.errors import bad
 from app.core.paging import MAX, Page
-from app.modules.employees import importer, service
+from app.modules.employees import importer, leaving, service
 from app.modules.employees.schemas import EmployeeIn, EmployeeOut, ImportOut, LeaveIn, MoveIn, PersonIn
 from app.modules.identity.access import Me, require
 
@@ -75,4 +75,4 @@ async def move_employee(employee_id: uuid.UUID, body: MoveIn, me: Manager, db: D
 
 @router.post("/{employee_id}/leave", status_code=204)
 async def employee_leaves(employee_id: uuid.UUID, body: LeaveIn, me: Manager, db: Db) -> None:
-    await service.leave(db, me, employee_id, body.left_on)
+    await leaving.leave(db, me, employee_id, body.left_on)

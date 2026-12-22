@@ -22,7 +22,7 @@ from app.modules.attendance import days
 from app.modules.attendance.models import PunchAttempt, PunchLocation, PunchPhoto
 from app.modules.company import settings
 from app.modules.company.models import JobRun
-from app.modules.employees import service as employees
+from app.modules.employees import leaving
 from app.modules.employees.models import Assignment
 from app.modules.identity.models import LoginCode, RefreshToken
 from app.modules.notify.models import Notification, Outbox
@@ -179,7 +179,7 @@ async def clean_up() -> dict[str, int]:
     count: dict[str, int] = {}
     today, now = clock.today(), clock.now()
     async with SessionLocal() as db:
-        count["left"] = await employees.close_leavers(db)
+        count["left"] = await leaving.close_leavers(db)
         count["photos"] = 0
         while photos := (
             await db.scalars(select(PunchPhoto).where(PunchPhoto.delete_after < today).limit(200))

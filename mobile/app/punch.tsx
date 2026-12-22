@@ -15,7 +15,7 @@ import { Selfie } from "@/features/punch/selfie";
 import { useMe } from "@/features/session/session";
 
 type Step =
-  | { at: "place" } | { at: "selfie"; place: Place | null } | { at: "sending" }
+  | { at: "place" } | { at: "selfie"; place: Place | null; offline: boolean } | { at: "sending" }
   | { at: "done"; time: Date; review: boolean } | { at: "saved"; time: Date }
   | { at: "refused"; code: string; distance: number | null; settings?: boolean } | { at: "failed" };
 
@@ -31,14 +31,14 @@ export default function PunchScreen() {
   const working = useRef(false);
   const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/")), []);
 
-  const finish = useCallback(async (place: Place | null, photo: string | null) => {
+  const finish = useCallback(async (place: Place | null, photo: string | null, offline: boolean) => {
     if (working.current || !alive.current) return; // a double tap makes one punch, and Cancel means no punch
     working.current = true;
     setStep({ at: "sending" });
     const at = new Date();
     let id: string;
     try {
-      id = await savePunch({ employeeId: me.id, kind, at, place, photo });
+      id = await savePunch({ employeeId: me.id, kind, at, place, photo, offline });
     } catch {
       working.current = false;
       return setStep({ at: "failed" });
@@ -61,15 +61,17 @@ export default function PunchScreen() {
     if (!alive.current) return;
     const found = check(site, reading.place);
     // Without network the place can't be tried again later, so the punch is kept and the supervisor decides
-    if (found.problem && site.outside_policy === "block" && (await reachable())) {
-      if (!alive.current) return;
-      const code = found.problem === "no_location" && reading.why === "not_found" ? "weak_gps" : found.problem;
+    const noFace = me.face_state === "none" && site.face_policy === "block";
+    const blocked = found.problem !== null && site.outside_policy === "block";
+    const offline = (blocked || noFace) && !(await reachable());
+    if (!alive.current) return;
+    if (blocked && !offline) {
+      const code = found.problem === "no_location" && reading.why === "not_found" ? "weak_gps" : (found.problem ?? "outside_site");
       return setStep({ at: "refused", code, distance: found.distance, settings: reading.why === "refused" });
     }
-    if (site.face_policy === "off") return void finish(reading.place, null);
-    if (!alive.current) return;
-    if (me.face_state === "none" && site.face_policy === "block" && (await reachable())) return setStep({ at: "refused", code: "face_not_enrolled", distance: null });
-    setStep({ at: "selfie", place: reading.place });
+    if (site.face_policy === "off") return void finish(reading.place, null, offline);
+    if (noFace && !offline) return setStep({ at: "refused", code: "face_not_enrolled", distance: null });
+    setStep({ at: "selfie", place: reading.place, offline });
   }, [site, me.face_state, finish]);
 
   useEffect(() => {
@@ -107,7 +109,7 @@ export default function PunchScreen() {
     }>
       <View style={{ flex: 1, justifyContent: "center" }}>
         {step.at === "place" && busy(t("finding", { site: site?.name ?? "" }), t("finding_help"))}
-        {step.at === "selfie" && <Selfie onPhoto={(uri) => void finish(step.place, uri)} />}
+        {step.at === "selfie" && <Selfie onPhoto={(uri) => void finish(step.place, uri, step.offline)} />}
         {step.at === "sending" && busy(t("sending"))}
         {step.at === "done" && result("check", color.good, t(kind === "in" ? "done_in" : "done_out", { time: time(step.time) }), [step.review ? t("done_review") : null])}
         {step.at === "saved" && result("upload-cloud", color.wait, t("saved", { time: time(step.time) }), [t("saved_help")])}

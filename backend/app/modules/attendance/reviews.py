@@ -27,8 +27,10 @@ async def _lock_person(db: AsyncSession, employee_id: uuid.UUID) -> None:
     await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update())
 
 
-async def _month_open(db: AsyncSession, employee_id: uuid.UUID, day: date) -> None:
+async def _month_open(db: AsyncSession, employee_id: uuid.UUID, day: date, *, gone_ok: bool = False) -> None:
     work = await employees.work_on(db, employee_id, day)
+    if work is None and gone_ok:
+        return  # after the last working day: it changes no day, but it must not wait forever
     if work is None:
         raise bad("not_employed", "This person had no work site on that day.")
     if await db.scalar(
@@ -53,7 +55,7 @@ async def decide_punch(db: AsyncSession, me: Me, punch_id: uuid.UUID, body: Deci
     if not body.approve and len(body.note) < 3:
         raise bad("reason_needed", "Please say why you reject this punch.")
     await _lock_person(db, person.id)
-    await _month_open(db, person.id, punch.work_day)
+    await _month_open(db, person.id, punch.work_day, gone_ok=True)
     decision = "accepted" if body.approve else "rejected"
     done = await db.scalar(
         insert(PunchReview)
@@ -183,7 +185,7 @@ async def decide_correction(db: AsyncSession, me: Me, correction_id: uuid.UUID, 
     if not body.approve and len(body.note) < 3:
         raise bad("reason_needed", "Please say why you reject this request.")
     if body.approve:
-        await _month_open(db, person.id, row.day)
+        await _month_open(db, person.id, row.day, gone_ok=True)
         for kind, at in (("in", row.asked_in), ("out", row.asked_out)):
             if at is not None:
                 db.add(

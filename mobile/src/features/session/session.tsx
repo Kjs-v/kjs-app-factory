@@ -4,7 +4,7 @@ import { addNetworkStateListener } from "expo-network";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
 import type { Me, Tokens } from "@api";
-import { call, isOffline, loadTokens, onSignedOut, setTokens } from "@/core/api";
+import { call, isOffline, loadTokens, onSignedOut, setTokens, signedInAs } from "@/core/api";
 import { confirm } from "@/core/clock";
 import { client } from "@/core/query";
 import { store } from "@/core/store";
@@ -33,13 +33,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const who = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
+    const session = signedInAs();
     try {
       const me = await call<Me>("GET", "/me");
+      if (signedInAs() !== session) return; // a late answer for the person before
       who.current = me.id;
       await store.set("me", JSON.stringify(me));
       await confirm(me.server_time);
+      if (signedInAs() !== session) return;
       setState((s) => ({ ...s, step: "in", me, offline: false, problem: null }));
     } catch (e) {
+      if (signedInAs() !== session) return;
       // The last known profile is enough to punch without network
       setState((s) => (isOffline(e) ? { ...s, offline: true, problem: s.me ? null : e } : { ...s, problem: s.me ? null : e }));
     }

@@ -110,10 +110,10 @@ function Leave({ e, close }: P) {
   const save = useSend((last: string | null) => call("POST", `/employees/${e.id}/leave`, { left_on: last }), close);
   return (
     <Dialog title={`${e.name} is leaving`} onClose={close}>
-      <p>After this day {e.name} can&apos;t sign in or punch, and the face photo is deleted. The attendance stays.</p>
+      <p>After this day {e.name} can&apos;t sign in or punch, and the face photo is deleted. The attendance stays. Moves planned for later are removed.</p>
       <Input label="Last working day" type="date" value={on} onChange={(x) => setOn(x.target.value)} />
       <Problem error={save.error} /><Button look="danger" busy={save.isPending} disabled={!on} onClick={() => save.mutate(on)}>Save the last day</Button>
-      {e.left_on && <><p className="text-soft">Was it a mistake? {e.name} can then sign in again, but has to add the face photo again.</p><Button disabled={save.isPending} onClick={() => save.mutate(null)}>{e.name} is not leaving</Button></>}
+      {e.left_on && <><p className="text-soft">Was it a mistake? {e.name} can then sign in again, but has to add the face photo again. Check the site, shift and supervisor afterwards.</p><Button disabled={save.isPending} onClick={() => save.mutate(null)}>{e.name} is not leaving</Button></>}
     </Dialog>
   );
 }

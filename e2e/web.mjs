@@ -144,6 +144,7 @@ async function jobs() {
 
 async function limits() {
   const boss = await signIn("SUP1");
+  await boss.getByRole("navigation").getByRole("link", { name: "Employees" }).waitFor();
   const links = await boss.getByRole("navigation").getByRole("link").allInnerTexts();
   check(links.length === 3 && !links.join().includes("Roles"), "a supervisor has a short menu", links.join(", "));
   await boss.goto(`${BASE}/roles`);

@@ -205,3 +205,81 @@ async def test_leaving_before_a_planned_move(world, db):
     q = select(employees.Assignment.valid).where(employees.Assignment.employee_id == world.worker.id)
     assert [v.upper for v in (await db.scalars(q)).all()] == [date(2027, 1, 1)]
     assert (await world.worker.get("/me")).status_code == 200  # still works here until then
+
+
+async def test_open_work_of_a_leaver_can_still_be_decided(world, db):
+    clock.set_for_tests(india(TODAY, 10))
+    ids = []
+    for back in (3, 1):  # one before the last day, one after it
+        at = clock.now() - timedelta(days=back)
+        ids.append((await world.worker.punch("in", at=at))["punch"]["id"])
+    assert await leave(world, world.worker, TODAY - timedelta(days=2)) == 204
+    waiting = (await world.boss.get("/punches/waiting")).json()["items"]
+    assert {x["punch"]["id"] for x in waiting} == set(ids)
+    for id_ in ids:
+        r = await world.boss.post(f"/punches/{id_}/decision", json={"approve": True, "note": ""})
+        assert r.status_code < 300, r.text
+
+
+async def test_offline_promise_is_kept_when_the_network_returns_quickly(world):
+    r = await world.worker.punch("out", lat=20.0, offline=True)
+    assert r["result"] == "stored" and r["punch"]["state"] == "waiting"
+    assert {"offline", "outside_site"} <= set(r["punch"]["flags"])
+
+
+async def test_import_keeps_a_change_made_after_the_preview(world, db):
+    text = "employee_code,name,joined_on,site_code,shift\nW1,Person W1,2026-01-01,HO,Night\n"
+    run = await upload(world, text)
+    await db.execute(
+        update(employees.Employee)
+        .where(employees.Employee.id == world.worker.id)
+        .values(email="new@example.com")
+    )
+    await db.commit()
+    assert (await world.hr.post(f"/employees/imports/{run['id']}/save")).status_code == 200
+    e = (await world.hr.get(f"/employees/{world.worker.id}")).json()
+    assert (e["email"], e["shift_name"]) == ("new@example.com", "Night")
+
+
+async def test_import_with_somebody_who_left_yesterday(world, db):
+    await db.execute(
+        update(employees.Employee)
+        .where(employees.Employee.id == world.worker.id)
+        .values(left_on=TODAY - timedelta(days=1))
+    )
+    await db.commit()
+    clock.set_for_tests(india(TODAY, 1))
+    text = (
+        "employee_code,name,joined_on,site_code,shift\nW1,X,2026-01-01,HO,Night\nQ1,New,2026-12-01,HO,Night\n"
+    )
+    run = await upload(world, text)
+    assert (run["counts"]["new"], run["counts"]["rejected"]) == (1, 1)
+    assert (await world.hr.post(f"/employees/imports/{run['id']}/save")).status_code == 200
+
+
+async def test_coming_back_when_the_supervisor_is_gone_or_the_site_closed(world, db):
+    clock.set_for_tests(india(TODAY, 12))
+    day = TODAY - timedelta(days=1)
+    assert await leave(world, world.other, day) == 204
+    assert await leave(world, world.boss2, day) == 204
+    await db.execute(
+        update(type(world.site2)).where(type(world.site2).id == world.site2.id).values(active=False)
+    )
+    await db.commit()
+    assert await leave(world, world.other, None) == 409
+    await db.execute(
+        update(type(world.site2)).where(type(world.site2).id == world.site2.id).values(active=True)
+    )
+    await db.commit()
+    assert await leave(world, world.other, None) == 204
+    e = (await world.hr.get(f"/employees/{world.other.id}")).json()
+    assert (e["status"], e["supervisor_name"], e["site_name"]) == ("invited", None, "Plant Two")
+
+
+async def test_locked_months_and_leaving(world, db):
+    clock.set_for_tests(india(TODAY, 12))
+    db.add(t.MonthLock(site_id=world.site.id, month=date(2026, 11, 1), locked_by=world.hr.id))
+    await db.commit()
+    assert await leave(world, world.worker, date(2026, 11, 10)) == 409
+    assert await leave(world, world.worker, date(2026, 11, 30)) == 204  # changes only December
+    assert await leave(world, world.worker, None) == 204

@@ -1730,6 +1730,11 @@ export interface components {
              */
             lng: number | null;
             /**
+             * Offline
+             * @default false
+             */
+            offline: boolean;
+            /**
              * Sent At
              * Format: date-time
              */

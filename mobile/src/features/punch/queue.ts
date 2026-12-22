@@ -8,7 +8,7 @@ import type { Place } from "@/core/geo";
 import { store } from "@/core/store";
 import type { PunchRow } from "@/core/store.types";
 
-export type NewPunch = { employeeId: string; kind: "in" | "out"; at: Date; place: Place | null; photo: string | null };
+export type NewPunch = { employeeId: string; kind: "in" | "out"; at: Date; place: Place | null; photo: string | null; offline?: boolean };
 export type Result = { state: "sent"; answer: PunchAnswer } | { state: "refused"; code: string; distance: number | null } | { state: "waiting" };
 
 const listeners = new Set<() => void>();
@@ -19,7 +19,7 @@ export async function savePunch(p: NewPunch): Promise<string> {
   const id = randomUUID();
   const photo = p.photo ? await keepPhoto(p.photo, id) : null;
   const body = JSON.stringify({
-    client_event_id: id, employee_id: p.employeeId, clock_changed: await jumped(), clock: await reading(), kind: p.kind, captured_at: p.at.toISOString(), lat: p.place?.lat ?? null, lng: p.place?.lng ?? null,
+    client_event_id: id, offline: p.offline ?? false, employee_id: p.employeeId, clock_changed: await jumped(), clock: await reading(), kind: p.kind, captured_at: p.at.toISOString(), lat: p.place?.lat ?? null, lng: p.place?.lng ?? null,
     accuracy_m: p.place?.accuracy_m ?? null, fake_location: p.place?.fake ?? false,
   });
   try {
@@ -35,8 +35,9 @@ export async function savePunch(p: NewPunch): Promise<string> {
 async function send(row: PunchRow): Promise<Result> {
   const build = async () => {
     const form = new FormData();
+    // Tried before without an answer: the person was told that a supervisor decides, so it must stay that way
     const { clock, ...body } = JSON.parse(row.body);
-    form.append("data", JSON.stringify({ ...body, clock_changed: body.clock_changed || !(await runs(clock)), sent_at: new Date().toISOString() }));
+    form.append("data", JSON.stringify({ ...body, offline: body.offline || row.tries > 0, clock_changed: body.clock_changed || !(await runs(clock)), sent_at: new Date().toISOString() }));
     if (row.photo) await attach(form, "selfie", row.photo);
     return form;
   };

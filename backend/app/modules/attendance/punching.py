@@ -94,7 +94,7 @@ class Case:
 def fingerprint(data: PunchIn) -> str:
     # Not sent_at: that changes with every retry
     return hashlib.sha256(
-        data.model_dump_json(exclude={"sent_at", "clock_changed", "employee_id"}).encode()
+        data.model_dump_json(exclude={"sent_at", "clock_changed", "employee_id", "offline"}).encode()
     ).hexdigest()
 
 
@@ -104,7 +104,7 @@ def when(data: PunchIn, received: datetime) -> tuple[datetime, bool, set[str]]:
     error = received - data.sent_at
     at = min(data.captured_at + error, received)
     flags = {"clock_changed"} if data.clock_changed or data.captured_at > data.sent_at else set()
-    live = received - at <= LIVE and not flags
+    live = received - at <= LIVE and not flags and not data.offline
     if live:
         return received, True, set()
     if abs(error) > CLOCK_ERROR:

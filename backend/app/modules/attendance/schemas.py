@@ -17,6 +17,7 @@ class PunchIn(BaseModel):
     lng: Annotated[float, Field(ge=-180, le=180)] | None = None
     accuracy_m: Annotated[float, Field(ge=0, le=100_000)] | None = None
     fake_location: bool = False
+    offline: bool = False  # the phone had no network and told the person that a supervisor will decide
     clock_changed: bool = False  # the phone saw its clock jump between punch and sending
 
 

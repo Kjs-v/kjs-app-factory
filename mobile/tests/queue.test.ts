@@ -80,6 +80,19 @@ test("two callers share one run, so nothing is sent twice", async () => {
   await Promise.all([flush("e1"), flush("e1"), flush("e1")]);
   expect(server).toHaveBeenCalledTimes(1);
 });
+test("only a punch that waited is sent as offline", async () => {
+  const sent: boolean[] = [];
+  server.mockImplementation(async (...a: unknown[]) => {
+    const form = (await (a[2] as () => Promise<FormData>)()) as unknown as { _parts?: [string, string][]; get?: (k: string) => string };
+    sent.push(JSON.parse(form.get ? form.get("data") : form._parts!.find(([k]) => k === "data")![1]).offline);
+    if (sent.length === 1) throw new ApiError(0, "offline");
+    return stored;
+  });
+  await save();
+  await flush("e1");
+  await flush("e1");
+  expect(sent).toEqual([false, true]);
+});
 test("another person's punches are never sent with this sign-in", async () => {
   server.mockResolvedValue(stored);
   await save("e2");

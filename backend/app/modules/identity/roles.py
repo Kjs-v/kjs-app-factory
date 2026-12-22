@@ -186,9 +186,13 @@ async def stronger_than(db: AsyncSession, me: Me, employee_id: uuid.UUID | None 
     if employee_id is not None:
         q = q.where(EmployeeRole.employee_id == employee_id)
     rows = (await db.execute(q)).all()
-    return {person for person, permissions, scope, site in rows if not me.covers(permissions, scope, site)}
+    return {
+        person
+        for person, permissions, scope, site in rows
+        if person != me.id and not me.covers(permissions, scope, site)
+    }
 
 
 async def not_stronger(db: AsyncSession, me: Me, employee_id: uuid.UUID) -> None:
-    if employee_id != me.id and await stronger_than(db, me, employee_id):
+    if await stronger_than(db, me, employee_id):
         raise AppError(403, "too_strong", "This person has more rights than you. Ask an admin.")

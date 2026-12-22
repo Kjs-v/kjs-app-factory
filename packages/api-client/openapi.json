@@ -1981,6 +1981,11 @@
       "default": null,
       "title": "Lng"
      },
+     "offline": {
+      "default": false,
+      "title": "Offline",
+      "type": "boolean"
+     },
      "sent_at": {
       "format": "date-time",
       "title": "Sent At",

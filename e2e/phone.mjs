@@ -152,39 +152,21 @@ async function worker(code, site) {
   await page.getByText(/^in \d\d:\d\d, out/).waitFor();
   check((await page.getByText("1 waiting to be sent").count()) === 0, "it is sent by itself when the network is back");
 
-  // Without network the wrong face can't be noticed at once. The person must hear about it later
+  // Without network, outside the circle, and with a wrong face: kept, and the supervisor decides, also when it is sent at once
   await network(page, false);
+  await page.context().setGeolocation({ latitude: site.lat + 0.02, longitude: site.lng, accuracy: 12 });
   await press(page, "Punch in");
   await face(page, "b1");
   await page.waitForTimeout(500);
   await press(page, "Take the selfie");
   await page.getByText(/Saved on this phone at/).waitFor();
   await network(page, true);
-  await press(page, "OK");
-  await press(page, "Send now");
-  await page.getByText(/The punch in of .* was not accepted/).waitFor();
-  check(await page.getByText(/Out at/).first().isVisible(), "a punch refused later is told, and the person is still out");
-  await shot(page, "refused_later");
-  await press(page, "OK");
-  await page.getByText(/was not accepted/).waitFor({ state: "detached" });
-  await face(page, "a2");
-
-  // Without network and outside the circle: kept for the supervisor, not refused on the phone
-  await network(page, false);
-  await page.context().setGeolocation({ latitude: site.lat + 0.02, longitude: site.lng, accuracy: 12 });
-  await press(page, "Punch in");
-  await page.waitForTimeout(500);
-  await press(page, "Take the selfie");
-  await page.getByText(/Saved on this phone at/).waitFor();
-  check(true, "without network a punch outside the circle is kept, not refused");
-  await press(page, "OK");
-  await network(page, true);
   await page.context().setGeolocation({ latitude: site.lat, longitude: site.lng, accuracy: 12 });
-  await press(page, "Send now");
-  await page.getByText(/was not accepted/).waitFor();
-  check(await page.getByText("You are outside your work site").isVisible(), "back within two minutes, the server still refuses it and the person is told");
   await press(page, "OK");
-  await page.getByText(/was not accepted/).waitFor({ state: "detached" });
+  await press(page, "Send now");
+  await page.getByText(/^in \d\d:\d\d, out \d\d:\d\d, in/).waitFor();
+  check((await page.getByText(/was not accepted/).count()) === 0, "what the phone promised without network is kept: a supervisor decides");
+  await face(page, "a2");
 
   await page.getByRole("tab", { name: "My days" }).click();
   await page.getByText("Being checked").first().waitFor();
