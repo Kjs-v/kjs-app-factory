@@ -29,7 +29,7 @@ export const STATUS: Record<string, [string, Tone]> = {
 export const FLAG: Record<string, string> = {
   outside_site: "Outside the site", weak_gps: "Weak GPS", no_location: "No location", fake_location: "Fake location app", no_site: "No work site that day",
   no_selfie: "No selfie", selfie_needed: "No selfie", bad_photo: "Unreadable photo", face_mismatch: "Face doesn't match", face_no_face: "No face in the selfie", face_too_small: "Face too small in the selfie",
-  face_many_faces: "More than one face", face_not_enrolled: "No face photo on file", face_unapproved: "Face photo not approved yet", face_unavailable: "Face check was not working",
+  face_many_faces: "More than one face", face_not_enrolled: "No face photo on file", face_unapproved: "Face photo not approved yet", face_unavailable: "Face check was not working", photo_lost: "Selfie could not be saved",
   clock_wrong: "Phone clock is wrong", clock_changed: "Phone clock was changed", offline: "Made without network", very_late: "Sent more than 7 days later",
   locked_month: "Month was locked", inside: "In now", by_supervisor: "Punched by supervisor", corrected: "Corrected", worked_on_holiday: "Worked on a holiday",
   worked_on_weekly_off: "Worked on a weekly off", punch_rejected: "Punch rejected",

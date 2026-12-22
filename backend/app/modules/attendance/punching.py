@@ -4,7 +4,9 @@ A live punch that breaks a site rule is refused with a clear reason, so the pers
 A punch made offline can't be tried again, so it is stored and waits for a supervisor's decision.
 """
 
+import asyncio
 import hashlib
+import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -29,6 +31,7 @@ from app.modules.identity.access import Me, reachable
 from app.modules.notify import service as notify
 from app.modules.workplace.models import Site
 
+log = logging.getLogger("app.punches")
 LIVE = timedelta(minutes=2)
 CLOCK_ERROR = timedelta(minutes=5)
 VERY_LATE = timedelta(days=7)
@@ -225,7 +228,13 @@ async def submit(db: AsyncSession, me: Me, data: PunchIn, selfie: bytes | None) 
 
     key = f"punches/{day:%Y-%m-%d}/{me.id}/{data.client_event_id}.jpg"
     if case.jpeg:
-        await get_storage().put(key, case.jpeg, "image/jpeg")
+        try:
+            await asyncio.wait_for(get_storage().put(key, case.jpeg, "image/jpeg"), 6)
+        except Exception:
+            # The face was already compared. A broken photo store must not stop people from working
+            log.exception("selfie not stored")
+            case.jpeg = b""
+            case.flags.add("photo_lost")
     # One lock order everywhere: the person, then the day. Two punches at once wait for each other here
     await db.execute(select(Employee.id).where(Employee.id == me.id).with_for_update())
     if case.site and await db.scalar(

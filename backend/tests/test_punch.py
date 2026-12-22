@@ -333,3 +333,16 @@ async def test_leaver_loses_access(world, db):
         await db.scalar(select(employees.Employee.status).where(employees.Employee.id == world.worker.id))
         == "left"
     )
+
+
+async def test_photo_store_down_does_not_stop_work(world, models, monkeypatch):
+    class Broken:
+        async def put(self, *_):
+            raise ConnectionError("store is down")
+
+    await enrol(world.worker)
+    await set_site(world.site.id, face_policy="block")
+    monkeypatch.setattr("app.modules.attendance.punching.get_storage", lambda: Broken())
+    r = await world.worker.punch("in", selfie=photo("a2"))
+    assert r["result"] == "stored" and "photo_lost" in r["punch"]["flags"]
+    assert r["punch"]["face_result"] == "match"

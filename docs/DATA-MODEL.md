@@ -45,5 +45,5 @@ Ids are UUID, except the outbox and audit log, which use a running number. All t
 ## Added while building
 The migration `backend/migrations/sql/0001_initial.sql` is the exact truth. New since the plan:
 1. **face_enrolments**: one approved and one waiting face per person. The template is encrypted with `KJS_DATA_KEY`. Photo and template are deleted when the person takes back consent or leaves.
-2. **punch_attempts**: refused tries, with the reason and distance. Deleted after the time set for locations.
+2. **punch_attempts**: refused tries, with the reason and distance. Deleted after 90 days.
 3. **punches.face_result, face_score**: what the face check said.

@@ -60,7 +60,7 @@ const W = {
   // Status
   s_working: ["Working", "काम पर"], s_inside: ["In now", "अभी अंदर"], s_not_in: ["Not in yet", "अभी नहीं आए"], s_present: ["Present", "उपस्थित"], s_half_day: ["Half day", "आधा दिन"], s_absent: ["Absent", "अनुपस्थित"], s_holiday: ["Holiday", "छुट्टी"], s_weekly_off: ["Weekly off", "साप्ताहिक छुट्टी"], s_punch_missing: ["Punch missing", "पंच छूटा"], s_needs_review: ["Being checked", "जाँच में"],
   s_waiting: ["Being checked", "जाँच में"], s_accepted: ["Accepted", "स्वीकार"], s_rejected: ["Rejected", "नामंज़ूर"], s_pending: ["Correction asked", "सुधार माँगा"], s_approved: ["Corrected", "सुधारा गया"], s_cancelled: ["Cancelled", "रद्द"],
-  f_offline: ["Made without network", "बिना नेटवर्क के"], f_face_unapproved: ["Face photo not approved yet", "चेहरे की फ़ोटो अभी मंज़ूर नहीं"], f_no_selfie: ["No selfie", "सेल्फ़ी नहीं"], f_clock_wrong: ["Phone clock is wrong", "फ़ोन की घड़ी गलत है"], f_clock_changed: ["Phone clock was changed", "फ़ोन की घड़ी बदली गई"], f_very_late: ["Sent more than 7 days later", "7 दिन से ज़्यादा बाद भेजा"], f_locked_month: ["Month was locked", "महीना लॉक था"],
+  f_offline: ["Made without network", "बिना नेटवर्क के"], f_face_unapproved: ["Face photo not approved yet", "चेहरे की फ़ोटो अभी मंज़ूर नहीं"], f_photo_lost: ["The selfie could not be saved", "सेल्फ़ी सेव नहीं हो सकी"], f_no_selfie: ["No selfie", "सेल्फ़ी नहीं"], f_clock_wrong: ["Phone clock is wrong", "फ़ोन की घड़ी गलत है"], f_clock_changed: ["Phone clock was changed", "फ़ोन की घड़ी बदली गई"], f_very_late: ["Sent more than 7 days later", "7 दिन से ज़्यादा बाद भेजा"], f_locked_month: ["Month was locked", "महीना लॉक था"],
 } satisfies Record<string, [string, string]>;
 
 export type Word = keyof typeof W;
