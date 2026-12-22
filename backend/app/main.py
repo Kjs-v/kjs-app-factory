@@ -17,6 +17,7 @@ from app.modules.employees.router import router as employees
 from app.modules.faces import engine as faces_engine
 from app.modules.faces.router import router as faces
 from app.modules.identity.router import router as identity
+from app.modules.leave.router import router as leave
 from app.modules.notify.router import router as notify
 from app.modules.reports.router import router as reports
 from app.modules.workplace.router import router as workplace
@@ -41,7 +42,7 @@ if settings.cors_origins:
     )
 
 v1 = APIRouter(prefix="/v1")
-for router in (identity, company, employees, workplace, attendance, faces, reports, notify, audit):
+for router in (identity, company, employees, workplace, attendance, leave, faces, reports, notify, audit):
     v1.include_router(router)
 app.include_router(v1)
 

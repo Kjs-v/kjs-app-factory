@@ -13,9 +13,12 @@ from app.modules.notify.models import Notification, Outbox
 from app.modules.notify.schemas import NotificationOut
 
 
-def notify(db: AsyncSession, employee_id: uuid.UUID | None, kind: str, title: str, link: str = "") -> None:
+def notify(
+    db: AsyncSession, employee_id: uuid.UUID | None, kind: str, title: str, link: str = "", **data: str
+) -> None:
+    """`title` is the English text. `data` has its facts (dates as 2026-12-31), so the phone can say it in Hindi or Telugu."""
     if employee_id is not None:
-        db.add(Notification(employee_id=employee_id, kind=kind, title=title, link=link))
+        db.add(Notification(employee_id=employee_id, kind=kind, title=title, link=link, data=data))
 
 
 async def enqueue(

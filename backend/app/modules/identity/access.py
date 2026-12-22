@@ -135,11 +135,19 @@ def require(permission: str) -> Callable:
 
 
 async def reachable(
-    db: AsyncSession, me: Me, permission: str, employee_id: uuid.UUID, *, not_self: bool = False
+    db: AsyncSession,
+    me: Me,
+    permission: str | tuple[str, ...],
+    employee_id: uuid.UUID,
+    *,
+    not_self: bool = False,
 ) -> Employee:
-    """Load one person, or answer 404 if they are outside the caller's scope: that hides whether they exist."""
+    """Load one person (several permissions: any of them), or answer 404 if they are outside the caller's scope: that hides whether they exist."""
+    names = (permission,) if isinstance(permission, str) else permission
     person = await db.scalar(
-        select(Employee).where(Employee.id == employee_id, me.reach(permission, Employee.id))
+        select(Employee).where(
+            Employee.id == employee_id, or_(false(), *(me.reach(p, Employee.id) for p in names))
+        )
     )
     if person is None:
         raise not_found("Employee")

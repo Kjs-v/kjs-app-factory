@@ -120,6 +120,13 @@ def test_unsafe_production_settings_are_refused():
 # ---------- Every route ----------
 OPEN = {"/v1/auth/start", "/v1/auth/verify", "/v1/auth/refresh", "/health/live", "/health/ready"}
 EVERYBODY = {
+    "/v1/leave/types",
+    "/v1/leave/balances/me",
+    "/v1/leave/balances/me/history",
+    "/v1/leave/preview",
+    "/v1/leave/requests",
+    "/v1/leave/requests/mine",
+    "/v1/leave/requests/{request_id}/cancel",  # only their own, see test_leave.py
     "/v1/auth/logout",
     "/v1/me",
     "/v1/me/notice",
@@ -149,7 +156,7 @@ async def test_every_route_is_closed(world, api):
             assert (await api.request(method, url)).status_code == 401, (
                 f"{method} {path} is open to strangers"
             )
-            if path in EVERYBODY and not (path == "/v1/holidays" and method == "post"):
+            if path in EVERYBODY and not (path in ("/v1/holidays", "/v1/leave/types") and method == "post"):
                 continue
             r = await world.worker.call(method.upper(), url.removeprefix("/v1"))
             assert r.status_code == 403, f"{method} {path} is open to every employee: {r.status_code}"

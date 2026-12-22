@@ -157,6 +157,7 @@ async def _register(db: AsyncSession, person: Employee, device: DeviceIn) -> uui
             "device.new",
             f"{person.name} signed in on another phone",
             f"/employees/{person.id}",
+            name=person.name,
         )
     row = Device(employee_id=person.id, **device.model_dump())
     db.add(row)

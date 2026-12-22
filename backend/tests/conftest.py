@@ -39,6 +39,7 @@ from app.core.security import access_token
 from app.main import app
 from app.models import employees, identity, workplace
 
+APPEND_ONLY = ("punches", "audit_log", "leave_decisions", "leave_ledger")
 PHOTOS = Path(__file__).parent / "photos"
 SITE = (26.8467, 80.9462)
 # Wednesday 16 Dec 2026, 09:05 in India
@@ -74,11 +75,11 @@ async def _clean(tmp_path, monkeypatch):
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
     async with owner.begin() as con:
         # Only the owner can do this: the app's own login is refused by the database (tested below)
-        await con.execute(text("ALTER TABLE punches DISABLE TRIGGER USER"))
-        await con.execute(text("ALTER TABLE audit_log DISABLE TRIGGER USER"))
+        for t in APPEND_ONLY:
+            await con.execute(text(f"ALTER TABLE {t} DISABLE TRIGGER USER"))
         await con.execute(text(f"TRUNCATE {tables}"))
-        await con.execute(text("ALTER TABLE punches ENABLE TRIGGER USER"))
-        await con.execute(text("ALTER TABLE audit_log ENABLE TRIGGER USER"))
+        for t in APPEND_ONLY:
+            await con.execute(text(f"ALTER TABLE {t} ENABLE TRIGGER USER"))
     await owner.dispose()
     limits.reset_for_tests()
     clock.set_for_tests(START)

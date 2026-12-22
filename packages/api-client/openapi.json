@@ -229,6 +229,65 @@
     "title": "AuditOut",
     "type": "object"
    },
+   "Balance": {
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "number"
+     },
+     "balance": {
+      "title": "Balance",
+      "type": "number"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "half_day": {
+      "title": "Half Day",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "paid": {
+      "title": "Paid",
+      "type": "boolean"
+     },
+     "type_id": {
+      "format": "uuid",
+      "title": "Type Id",
+      "type": "string"
+     },
+     "used_this_year": {
+      "title": "Used This Year",
+      "type": "number"
+     },
+     "uses_balance": {
+      "title": "Uses Balance",
+      "type": "boolean"
+     },
+     "waiting": {
+      "title": "Waiting",
+      "type": "number"
+     }
+    },
+    "required": [
+     "type_id",
+     "code",
+     "name",
+     "paid",
+     "half_day",
+     "uses_balance",
+     "balance",
+     "waiting",
+     "available",
+     "used_this_year"
+    ],
+    "title": "Balance",
+    "type": "object"
+   },
    "Body_enrol_v1_me_face_post": {
     "properties": {
      "consent": {
@@ -289,6 +348,24 @@
      "data"
     ],
     "title": "Body_punch_v1_punches_post",
+    "type": "object"
+   },
+   "CancelIn": {
+    "properties": {
+     "from_day": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Day"
+     }
+    },
+    "title": "CancelIn",
     "type": "object"
    },
    "CorrectionIn": {
@@ -863,6 +940,65 @@
     "title": "EmployeeOut",
     "type": "object"
    },
+   "Entry": {
+    "properties": {
+     "by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "day": {
+      "format": "date",
+      "title": "Day",
+      "type": "string"
+     },
+     "days": {
+      "title": "Days",
+      "type": "number"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "type_name": {
+      "title": "Type Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "day",
+     "type_name",
+     "days",
+     "kind",
+     "note",
+     "by",
+     "created_at"
+    ],
+    "title": "Entry",
+    "type": "object"
+   },
    "FaceOut": {
     "properties": {
      "created_at": {
@@ -897,6 +1033,77 @@
      "created_at"
     ],
     "title": "FaceOut",
+    "type": "object"
+   },
+   "GiveIn": {
+    "description": "Add (or with a minus take away) days by hand: for one person, one site or everybody.",
+    "properties": {
+     "days": {
+      "anyOf": [
+       {
+        "maximum": 366.0,
+        "minimum": -366.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Days"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "everybody": {
+      "default": false,
+      "title": "Everybody",
+      "type": "boolean"
+     },
+     "key": {
+      "format": "uuid",
+      "title": "Key",
+      "type": "string"
+     },
+     "note": {
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Note",
+      "type": "string"
+     },
+     "site_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Site Id"
+     },
+     "type_id": {
+      "format": "uuid",
+      "title": "Type Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "type_id",
+     "days",
+     "note"
+    ],
+    "title": "GiveIn",
     "type": "object"
    },
    "GrantIn": {
@@ -1138,7 +1345,7 @@
     "title": "ImportOut",
     "type": "object"
    },
-   "LeaveIn": {
+   "LastDayIn": {
     "properties": {
      "left_on": {
       "anyOf": [
@@ -1156,7 +1363,289 @@
     "required": [
      "left_on"
     ],
+    "title": "LastDayIn",
+    "type": "object"
+   },
+   "LeaveAskIn": {
+    "properties": {
+     "end_day": {
+      "format": "date",
+      "title": "End Day",
+      "type": "string"
+     },
+     "half": {
+      "default": "",
+      "enum": [
+       "",
+       "first",
+       "second"
+      ],
+      "title": "Half",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     },
+     "start_day": {
+      "format": "date",
+      "title": "Start Day",
+      "type": "string"
+     },
+     "type_id": {
+      "format": "uuid",
+      "title": "Type Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type_id",
+     "start_day",
+     "end_day",
+     "reason"
+    ],
+    "title": "LeaveAskIn",
+    "type": "object"
+   },
+   "LeaveDecisionIn": {
+    "properties": {
+     "approve": {
+      "title": "Approve",
+      "type": "boolean"
+     },
+     "extra_as": {
+      "anyOf": [
+       {
+        "enum": [
+         "unpaid",
+         "advance"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extra As"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "approve"
+    ],
+    "title": "LeaveDecisionIn",
+    "type": "object"
+   },
+   "LeaveIn": {
+    "properties": {
+     "end_day": {
+      "format": "date",
+      "title": "End Day",
+      "type": "string"
+     },
+     "half": {
+      "default": "",
+      "enum": [
+       "",
+       "first",
+       "second"
+      ],
+      "title": "Half",
+      "type": "string"
+     },
+     "start_day": {
+      "format": "date",
+      "title": "Start Day",
+      "type": "string"
+     },
+     "type_id": {
+      "format": "uuid",
+      "title": "Type Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type_id",
+     "start_day",
+     "end_day"
+    ],
     "title": "LeaveIn",
+    "type": "object"
+   },
+   "LeaveOut": {
+    "properties": {
+     "available": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "cancel_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel From"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "days": {
+      "title": "Days",
+      "type": "number"
+     },
+     "employee_code": {
+      "title": "Employee Code",
+      "type": "string"
+     },
+     "employee_id": {
+      "format": "uuid",
+      "title": "Employee Id",
+      "type": "string"
+     },
+     "end_day": {
+      "format": "date",
+      "title": "End Day",
+      "type": "string"
+     },
+     "extra_as": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extra As"
+     },
+     "half": {
+      "title": "Half",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "paid": {
+      "title": "Paid",
+      "type": "boolean"
+     },
+     "paid_days": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid Days"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "site_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Site Name"
+     },
+     "start_day": {
+      "format": "date",
+      "title": "Start Day",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "supervisor_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supervisor Name"
+     },
+     "type_id": {
+      "format": "uuid",
+      "title": "Type Id",
+      "type": "string"
+     },
+     "type_name": {
+      "title": "Type Name",
+      "type": "string"
+     },
+     "uses_balance": {
+      "title": "Uses Balance",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "employee_id",
+     "employee_code",
+     "name",
+     "site_name",
+     "supervisor_name",
+     "type_id",
+     "type_name",
+     "paid",
+     "uses_balance",
+     "start_day",
+     "end_day",
+     "half",
+     "days",
+     "paid_days",
+     "extra_as",
+     "reason",
+     "state",
+     "cancel_from",
+     "created_at",
+     "steps"
+    ],
+    "title": "LeaveOut",
     "type": "object"
    },
    "MeOut": {
@@ -1409,6 +1898,11 @@
       "title": "Created At",
       "type": "string"
      },
+     "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -1444,6 +1938,7 @@
      "kind",
      "title",
      "link",
+     "data",
      "read_at",
      "created_at"
     ],
@@ -1558,6 +2053,33 @@
     "title": "Page[EmployeeOut]",
     "type": "object"
    },
+   "Page_Entry_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Entry"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "Page[Entry]",
+    "type": "object"
+   },
    "Page_FaceOut_": {
     "properties": {
      "items": {
@@ -1583,6 +2105,33 @@
      "items"
     ],
     "title": "Page[FaceOut]",
+    "type": "object"
+   },
+   "Page_LeaveOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/LeaveOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "Page[LeaveOut]",
     "type": "object"
    },
    "Page_NotificationOut_": {
@@ -1833,6 +2382,36 @@
      "joined_on"
     ],
     "title": "PersonIn",
+    "type": "object"
+   },
+   "Preview": {
+    "properties": {
+     "available": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "days": {
+      "title": "Days",
+      "type": "number"
+     },
+     "extra": {
+      "title": "Extra",
+      "type": "number"
+     }
+    },
+    "required": [
+     "days",
+     "available",
+     "extra"
+    ],
+    "title": "Preview",
     "type": "object"
    },
    "PunchAnswer": {
@@ -2889,6 +3468,54 @@
     "title": "StartIn",
     "type": "object"
    },
+   "Step": {
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By"
+     },
+     "decision": {
+      "title": "Decision",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "step": {
+      "title": "Step",
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "decision",
+     "by",
+     "note",
+     "at"
+    ],
+    "title": "Step",
+    "type": "object"
+   },
    "Summary": {
     "properties": {
      "counts": {
@@ -2919,6 +3546,10 @@
       "title": "Waiting Faces",
       "type": "integer"
      },
+     "waiting_leave": {
+      "title": "Waiting Leave",
+      "type": "integer"
+     },
      "waiting_punches": {
       "title": "Waiting Punches",
       "type": "integer"
@@ -2931,7 +3562,8 @@
      "refused",
      "waiting_punches",
      "waiting_corrections",
-     "waiting_faces"
+     "waiting_faces",
+     "waiting_leave"
     ],
     "title": "Summary",
     "type": "object"
@@ -2957,6 +3589,182 @@
      "expires_in"
     ],
     "title": "Tokens",
+    "type": "object"
+   },
+   "TypeIn": {
+    "properties": {
+     "active": {
+      "default": true,
+      "title": "Active",
+      "type": "boolean"
+     },
+     "carry_max": {
+      "anyOf": [
+       {
+        "maximum": 999.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carry Max"
+     },
+     "code": {
+      "maxLength": 10,
+      "pattern": "^[A-Za-z0-9]+$",
+      "title": "Code",
+      "type": "string"
+     },
+     "credit_days": {
+      "anyOf": [
+       {
+        "maximum": 366.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "default": "0",
+      "title": "Credit Days"
+     },
+     "credit_every": {
+      "default": "never",
+      "enum": [
+       "never",
+       "month",
+       "year"
+      ],
+      "title": "Credit Every",
+      "type": "string"
+     },
+     "credit_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Credit From"
+     },
+     "half_day": {
+      "default": true,
+      "title": "Half Day",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "paid": {
+      "default": true,
+      "title": "Paid",
+      "type": "boolean"
+     },
+     "uses_balance": {
+      "default": true,
+      "title": "Uses Balance",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "code",
+     "name"
+    ],
+    "title": "TypeIn",
+    "type": "object"
+   },
+   "TypeOut": {
+    "properties": {
+     "active": {
+      "default": true,
+      "title": "Active",
+      "type": "boolean"
+     },
+     "carry_max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carry Max"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "credit_days": {
+      "default": 0.0,
+      "title": "Credit Days",
+      "type": "number"
+     },
+     "credit_every": {
+      "default": "never",
+      "enum": [
+       "never",
+       "month",
+       "year"
+      ],
+      "title": "Credit Every",
+      "type": "string"
+     },
+     "credit_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Credit From"
+     },
+     "half_day": {
+      "default": true,
+      "title": "Half Day",
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "paid": {
+      "default": true,
+      "title": "Paid",
+      "type": "boolean"
+     },
+     "uses_balance": {
+      "default": true,
+      "title": "Uses Balance",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "id"
+    ],
+    "title": "TypeOut",
     "type": "object"
    },
    "ValidationError": {
@@ -4366,7 +5174,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/LeaveIn"
+        "$ref": "#/components/schemas/LastDayIn"
        }
       }
      },
@@ -4802,6 +5610,878 @@
     "summary": "Remove Holiday",
     "tags": [
      "workplace"
+    ]
+   }
+  },
+  "/v1/leave/away": {
+   "get": {
+    "operationId": "away_v1_leave_away_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "start",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "title": "Start",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "title": "End",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "site_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Site Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_LeaveOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Away",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/balances": {
+   "post": {
+    "operationId": "give_v1_leave_balances_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GiveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "integer"
+         },
+         "title": "Response Give V1 Leave Balances Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Give",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/balances/me": {
+   "get": {
+    "operationId": "my_balances_v1_leave_balances_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Balance"
+         },
+         "title": "Response My Balances V1 Leave Balances Me Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "My Balances",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/balances/me/history": {
+   "get": {
+    "operationId": "my_history_v1_leave_balances_me_history_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "type_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Type Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_Entry_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My History",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/balances/{employee_id}": {
+   "get": {
+    "operationId": "their_balances_v1_leave_balances__employee_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "employee_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Employee Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Balance"
+         },
+         "title": "Response Their Balances V1 Leave Balances  Employee Id  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Their Balances",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/balances/{employee_id}/history": {
+   "get": {
+    "operationId": "their_history_v1_leave_balances__employee_id__history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "employee_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Employee Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_Entry_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Their History",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/preview": {
+   "post": {
+    "operationId": "preview_v1_leave_preview_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeaveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Preview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/requests": {
+   "post": {
+    "operationId": "ask_v1_leave_requests_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeaveAskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "title": "Response Ask V1 Leave Requests Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ask",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/requests/mine": {
+   "get": {
+    "operationId": "mine_v1_leave_requests_mine_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_LeaveOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mine",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/requests/people/{employee_id}": {
+   "get": {
+    "operationId": "of_person_v1_leave_requests_people__employee_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "employee_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Employee Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_LeaveOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of Person",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/requests/waiting": {
+   "get": {
+    "operationId": "waiting_v1_leave_requests_waiting_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "with_supervisor",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "With Supervisor",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_LeaveOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Waiting",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/requests/{request_id}/cancel": {
+   "post": {
+    "operationId": "cancel_v1_leave_requests__request_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Request Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Cancel V1 Leave Requests  Request Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/requests/{request_id}/decision": {
+   "post": {
+    "operationId": "decide_v1_leave_requests__request_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Request Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeaveDecisionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/types": {
+   "get": {
+    "operationId": "list_types_v1_leave_types_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TypeOut"
+         },
+         "title": "Response List Types V1 Leave Types Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Types",
+    "tags": [
+     "leave"
+    ]
+   },
+   "post": {
+    "operationId": "add_type_v1_leave_types_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TypeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "title": "Response Add Type V1 Leave Types Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Type",
+    "tags": [
+     "leave"
+    ]
+   }
+  },
+  "/v1/leave/types/{type_id}": {
+   "put": {
+    "operationId": "change_type_v1_leave_types__type_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "type_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Type Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TypeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Type",
+    "tags": [
+     "leave"
     ]
    }
   },

@@ -11,9 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
 from app.modules.attendance.models import AttendanceDay, Correction, MonthLock, Punch, PunchReview
-from app.modules.attendance.rules import DayFacts, PunchFact, ShiftTimes, calculate, is_over, opens_at
+from app.modules.attendance.rules import (
+    DayFacts,
+    LeaveFact,
+    PunchFact,
+    ShiftTimes,
+    calculate,
+    is_over,
+    opens_at,
+)
 from app.modules.company import settings
 from app.modules.employees.models import Assignment, Employee
+from app.modules.leave.models import LeaveDay, LeaveRequest
 from app.modules.notify import service as notify
 from app.modules.workplace.models import Holiday, ShiftVersion
 
@@ -141,6 +150,27 @@ async def rebuild(
     )
     for person, day, asked_in, asked_out in (await db.execute(q2)).all():
         corrections[person, day] = (asked_in, asked_out)  # the newest wins
+    leaves: dict[uuid.UUID, list[LeaveRequest]] = defaultdict(list)
+    for r in await db.scalars(
+        select(LeaveRequest).where(
+            LeaveRequest.employee_id.in_(ids),
+            LeaveRequest.state == "approved",
+            LeaveRequest.start_day <= end,
+            LeaveRequest.end_day >= start,
+        )
+    ):
+        leaves[r.employee_id].append(r)
+    unpaid = set(
+        (
+            await db.execute(
+                select(LeaveDay.employee_id, LeaveDay.day).where(
+                    LeaveDay.employee_id.in_(ids),
+                    LeaveDay.day.between(start, end),
+                    LeaveDay.paid < LeaveDay.part,
+                )
+            )
+        ).all()
+    )
     saved = {
         (d.employee_id, d.day): d
         for d in await db.scalars(
@@ -164,6 +194,7 @@ async def rebuild(
             if (work and (month, work.site_id) in locks) or (old and (month, old.site_id) in locks):
                 continue
             rule = rules[day]
+            leave = next((r for r in leaves[person] if r.start_day <= day <= r.end_day), None)
             facts = DayFacts(
                 day=day,
                 now=now,
@@ -177,6 +208,7 @@ async def rebuild(
                 correction=corrections.get((person, day)),
                 duplicate_seconds=rule["attendance.duplicate_seconds"],
                 holiday=(day, None) in holidays or (work is not None and (day, work.site_id) in holidays),
+                leave=LeaveFact(leave.half, (person, day) in unpaid) if leave else None,
                 max_shift_hours=rule["attendance.max_shift_hours"],
                 late_after_minutes=rule["attendance.late_after_minutes"],
             )
@@ -215,6 +247,7 @@ async def rebuild(
                         "punch.missing",
                         f"A punch is missing on {day:%d %b}. Tap to correct it",
                         f"/day/{day}",
+                        day=day.isoformat(),
                     )
     for i in range(0, len(rows), 500):
         q3 = insert(AttendanceDay).values(rows[i : i + 500])

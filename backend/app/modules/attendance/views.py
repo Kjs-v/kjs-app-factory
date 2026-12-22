@@ -36,6 +36,7 @@ from app.modules.company import settings
 from app.modules.employees.models import Assignment, Employee
 from app.modules.faces.models import FaceEnrolment
 from app.modules.identity.access import Me
+from app.modules.leave.views import count_waiting
 from app.modules.workplace.models import Shift, Site
 
 Other = aliased(Employee)
@@ -214,6 +215,7 @@ async def summary(db: AsyncSession, me: Me, when: date, site_id: uuid.UUID | Non
         waiting_punches=await db.scalar(waiting) or 0,
         waiting_corrections=await db.scalar(fixes) or 0,
         waiting_faces=await db.scalar(photos) or 0,
+        waiting_leave=await count_waiting(db, me),
     )
 
 

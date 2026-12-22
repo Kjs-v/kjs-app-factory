@@ -61,7 +61,7 @@ class MoveIn(WorkIn):
     from_date: date
 
 
-class LeaveIn(BaseModel):
+class LastDayIn(BaseModel):
     left_on: date | None  # empty takes a wrong date back
 
 

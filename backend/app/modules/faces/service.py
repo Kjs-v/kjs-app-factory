@@ -85,7 +85,12 @@ async def enrol(db: AsyncSession, me: Me, photo: bytes, consent: bool) -> None:
         )
     )
     notify.notify(
-        db, boss, "face.new", f"{me.employee.name} added a face photo. Please check it", "/approvals"
+        db,
+        boss,
+        "face.new",
+        f"{me.employee.name} added a face photo. Please check it",
+        "/approvals",
+        name=me.employee.name,
     )
     audit.record(db, me.id, "face.enrol", "employee", me.id)
     try:
@@ -205,6 +210,7 @@ async def decide(db: AsyncSession, me: Me, face_id: uuid.UUID, approve: bool, no
         if approve
         else "Your face photo was not accepted. Please take a new one",
         "/face",
+        result="approved" if approve else "rejected",
     )
     audit.record(db, me.id, "face.approve" if approve else "face.reject", "employee", person.id)
     await _delete_photos(db, old)

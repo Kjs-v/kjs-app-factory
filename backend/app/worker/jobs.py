@@ -25,6 +25,7 @@ from app.modules.company.models import JobRun
 from app.modules.employees import leaving
 from app.modules.employees.models import Assignment
 from app.modules.identity.models import LoginCode, RefreshToken
+from app.modules.leave import balances as leave
 from app.modules.notify.models import Notification, Outbox
 from app.modules.reports import service as reports
 
@@ -93,13 +94,18 @@ async def _delete_file(_: AsyncSession, payload: dict) -> None:
     await get_storage().delete(payload["key"])
 
 
+async def _leave_credits(db: AsyncSession, _: dict) -> None:
+    await leave.run_credits(db)
+
+
 HANDLERS: dict[str, Callable[[AsyncSession, dict], Awaitable[None]]] = {
     "email.login_code": _login_code,
     "days.rebuild": _rebuild,
     "report.make": _report,
     "file.delete": _delete_file,
+    "leave.credits": _leave_credits,
 }
-SLOW = ("days.rebuild", "report.make")
+SLOW = ("days.rebuild", "report.make", "leave.credits")
 LEASE = timedelta(minutes=15)  # a worker that died in the middle: somebody else tries again after this
 
 
@@ -180,6 +186,7 @@ async def clean_up() -> dict[str, int]:
     today, now = clock.today(), clock.now()
     async with SessionLocal() as db:
         count["left"] = await leaving.close_leavers(db)
+        count["leave"] = await leave.run_credits(db)
         count["photos"] = 0
         while photos := (
             await db.scalars(select(PunchPhoto).where(PunchPhoto.delete_after < today).limit(200))

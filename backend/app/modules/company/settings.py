@@ -74,6 +74,15 @@ RULES: dict[str, Rule] = {
         "Check offline punches",
         "A punch sent later than it was made waits for a supervisor's yes. The time and place come only from the phone.",
     ),
+    "leave.past_days": Rule(
+        whole(0, 62),
+        31,
+        "Leave for past days (days back)",
+        "For example sick leave that is asked for afterwards.",
+    ),
+    "leave.ahead_days": Rule(
+        whole(30, 366), 366, "Leave in advance (days ahead)", "How early a person can ask for leave."
+    ),
     "face.match_threshold": Rule(
         Annotated[float, Field(ge=0.30, le=0.80)],
         0.40,

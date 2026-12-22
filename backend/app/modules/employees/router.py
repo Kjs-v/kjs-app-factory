@@ -8,7 +8,7 @@ from app.core.db import get_db
 from app.core.errors import bad
 from app.core.paging import MAX, Page
 from app.modules.employees import importer, leaving, service
-from app.modules.employees.schemas import EmployeeIn, EmployeeOut, ImportOut, LeaveIn, MoveIn, PersonIn
+from app.modules.employees.schemas import EmployeeIn, EmployeeOut, ImportOut, LastDayIn, MoveIn, PersonIn
 from app.modules.identity.access import Me, require
 
 router = APIRouter(prefix="/employees", tags=["employees"])
@@ -74,5 +74,5 @@ async def move_employee(employee_id: uuid.UUID, body: MoveIn, me: Manager, db: D
 
 
 @router.post("/{employee_id}/leave", status_code=204)
-async def employee_leaves(employee_id: uuid.UUID, body: LeaveIn, me: Manager, db: Db) -> None:
+async def employee_leaves(employee_id: uuid.UUID, body: LastDayIn, me: Manager, db: Db) -> None:
     await leaving.leave(db, me, employee_id, body.left_on)

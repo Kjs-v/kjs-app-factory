@@ -14,6 +14,9 @@ PERMISSIONS: dict[str, str] = {
     "employees.codes": "Create activation codes",
     "sites.manage": "Set up sites and their radius",
     "shifts.manage": "Set up shifts and holidays",
+    "leave.decide": "Approve leave as the supervisor (first step)",
+    "leave.approve_hr": "Approve leave as HR (last step)",
+    "leave.manage": "Set up leave types and balances",
     "reports.run": "Download reports",
     "months.lock": "Lock and unlock months",
     "settings.manage": "Change settings",
@@ -30,6 +33,7 @@ ALL_ONLY = {
     "audit.view",
     "months.lock",
     "employees.manage",
+    "leave.manage",
 }
 
 SUPERVISOR = [
@@ -37,6 +41,7 @@ SUPERVISOR = [
     "attendance.assist",
     "punches.review",
     "corrections.decide",
+    "leave.decide",
     "faces.review",
     "employees.view",
     "employees.codes",

@@ -98,6 +98,7 @@ class Summary(BaseModel):
     waiting_punches: int
     waiting_corrections: int
     waiting_faces: int
+    waiting_leave: int
 
 
 class ReviewItem(BaseModel):

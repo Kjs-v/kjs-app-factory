@@ -85,6 +85,8 @@ async def decide_punch(db: AsyncSession, me: Me, punch_id: uuid.UUID, body: Deci
         "punch.decided",
         f"Your punch on {punch.work_day:%d %b} was {decision}",
         f"/day/{punch.work_day}",
+        day=punch.work_day.isoformat(),
+        result=decision,
     )
     await days.rebuild(db, punch.work_day, punch.work_day, [person.id])
     await db.commit()
@@ -167,6 +169,7 @@ async def ask_correction(db: AsyncSession, me: Me, body: CorrectionIn) -> uuid.U
         "correction.new",
         f"{me.employee.name} asks for a correction",
         "/approvals",
+        name=me.employee.name,
     )
     audit.record(db, me.id, "correction.ask", "correction", row.id, after=body.model_dump())
     await db.commit()
@@ -223,6 +226,8 @@ async def decide_correction(db: AsyncSession, me: Me, correction_id: uuid.UUID, 
         "correction.decided",
         f"Your correction for {row.day:%d %b} was {row.state}",
         f"/day/{row.day}",
+        day=row.day.isoformat(),
+        result=row.state,
     )
     await db.flush()
     await days.rebuild(db, row.day, row.day, [person.id])

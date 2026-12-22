@@ -305,6 +305,7 @@ async def submit(db: AsyncSession, me: Me, data: PunchIn, selfie: bytes | None) 
             "punch.review",
             f"{me.employee.name}'s punch needs a check",
             "/approvals",
+            name=me.employee.name,
         )
     await db.flush()
     await days.rebuild(db, day, day, [me.id])
@@ -362,7 +363,13 @@ async def assist(db: AsyncSession, me: Me, data: AssistIn) -> PunchAnswer:
         after={"kind": data.kind, "reason": data.reason, "day": day},
     )
     notify.notify(
-        db, person.id, "punch.assisted", f"{me.employee.name} punched you {data.kind}", f"/day/{day}"
+        db,
+        person.id,
+        "punch.assisted",
+        f"{me.employee.name} punched you {data.kind}",
+        f"/day/{day}",
+        name=me.employee.name,
+        punch=data.kind,
     )
     await days.rebuild(db, day, day, [person.id])
     await db.commit()

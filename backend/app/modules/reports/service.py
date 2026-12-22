@@ -37,9 +37,22 @@ LETTER = {
     "punch_missing": "PM",
     "needs_review": "NR",
     "working": "IN",
+    "on_leave": "L",
+    "half_leave": "HL",
 }
 COLOUR = {"A": "F8D7DA", "PM": "FFE8B3", "NR": "FFE8B3", "HD": "FFF6D6", "H": "DCE9F7", "WO": "ECEFF3"}
-TOTALS = ["present", "half_day", "absent", "holiday", "weekly_off", "punch_missing", "needs_review"]
+TOTALS = [
+    "present",
+    "half_day",
+    "on_leave",
+    "half_leave",
+    "unpaid_leave",
+    "absent",
+    "holiday",
+    "weekly_off",
+    "punch_missing",
+    "needs_review",
+]
 
 
 def safe(value: object) -> object:
@@ -138,13 +151,14 @@ async def make(db: AsyncSession, report_id: uuid.UUID) -> None:
             AttendanceDay.day,
             AttendanceDay.status,
             AttendanceDay.worked_minutes,
+            AttendanceDay.flags.contains(["unpaid_leave"]),
         )
         .join(Employee, Employee.id == AttendanceDay.employee_id)
         .where(AttendanceDay.day.between(start, end), me.reach("reports.run", Employee.id))
     )
     marks: dict = {}
-    for person, site, day, status, minutes in (await db.execute(q2)).all():
-        marks.setdefault((person, site), {})[day] = (status, minutes)
+    for person, site, day, status, minutes, unpaid in (await db.execute(q2)).all():
+        marks.setdefault((person, site), {})[day] = (status, minutes, unpaid)
     await db.commit()
     data = await asyncio.to_thread(_workbook, start, end, people, marks, clock.now())
     key = f"reports/{row.id}.xlsx"
@@ -169,6 +183,7 @@ def _workbook(start: date, end: date, people: list[tuple], marks: dict, made: da
         return cell
 
     legend = ", ".join(f"{v} = {k.replace('_', ' ')}" for k, v in LETTER.items())
+    legend += ", LU = unpaid leave"
     sheet.append(
         [
             bold(f"Attendance {start:%B %Y}"),
@@ -196,12 +211,17 @@ def _workbook(start: date, end: date, people: list[tuple], marks: dict, made: da
         cells = []
         for d in days:
             letter = LETTER[mine[d][0]] if d in mine else ""
+            if letter == "L" and mine[d][2]:
+                letter = "LU"
             cell = WriteOnlyCell(sheet, value=letter)
             if letter in fills:
                 cell.fill = fills[letter]
             cells.append(cell)
-        count = [sum(1 for s, _ in mine.values() if s == t) for t in TOTALS]
-        hours = round(sum(m for _, m in mine.values()) / 60, 2)
+        count = [
+            sum(1 for s, _, unpaid in mine.values() if (unpaid if t == "unpaid_leave" else s == t))
+            for t in TOTALS
+        ]
+        hours = round(sum(m for _, m, _ in mine.values()) / 60, 2)
         sheet.append([safe(code), safe(name), safe(department), safe(site), *cells, *count, hours])
     out = io.BytesIO()
     book.save(out)

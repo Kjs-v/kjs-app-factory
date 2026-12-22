@@ -37,5 +37,6 @@ class Notification(Base):
     kind: Mapped[Str]
     title: Mapped[Str]
     link: Mapped[Str] = mapped_column(server_default="")
+    data: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # facts, for other languages
     read_at: Mapped[Time | None]
     created_at: Mapped[Created]

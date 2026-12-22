@@ -25,6 +25,12 @@ class PunchFact:
 
 
 @dataclass(frozen=True)
+class LeaveFact:
+    half: str = ""  # empty = the whole day, else first or second
+    unpaid: bool = False
+
+
+@dataclass(frozen=True)
 class DayFacts:
     day: date
     now: datetime
@@ -33,6 +39,7 @@ class DayFacts:
     punches: tuple[PunchFact, ...] = ()
     correction: tuple[datetime, datetime | None] | None = None  # the approved one
     holiday: bool = False
+    leave: LeaveFact | None = None  # approved
     duplicate_seconds: int = 60
     max_shift_hours: int = 16
     late_after_minutes: int = 10
@@ -88,7 +95,13 @@ def calculate(f: DayFacts) -> DayResult | None:
     over = is_over(f)
     rows = _counting(f)
     off = "holiday" if f.holiday else "weekly_off" if f.day.isoweekday() in f.shift.weekly_offs else None
+    leave = None if off else f.leave
+    paid = ["unpaid_leave"] if leave and leave.unpaid else []
     if not rows:
+        if leave and not leave.half:
+            return DayResult("on_leave", flags=paid)
+        if leave and over:
+            return DayResult("half_day", flags=["half_leave", *paid])
         if any(p.rejected for p in f.punches) and over and not off:
             return DayResult("absent", flags=["punch_rejected"])
         return DayResult(off or "absent") if over or off else None
@@ -121,20 +134,25 @@ def calculate(f: DayFacts) -> DayResult | None:
 
     if started is not None and not over and not too_long:
         flags.append("inside")
+    enough = f.shift.half_day_minutes
+    if leave:
+        # Somebody who came to work on a leave day: the punches count, and HR sees it
+        flags += ["half_leave" if leave.half else "punched_on_leave", *paid]
+        enough = enough // 2 if leave.half else enough
     if any(p.waiting for p in rows):
         status = "needs_review"
     elif missing or (started is not None and (over or too_long)):
         status = "punch_missing"
     elif started is not None:
         status = "working"
-    elif minutes >= f.shift.half_day_minutes or off:
-        status = "present"
+    elif minutes >= enough or off:
+        status = "half_leave" if leave and leave.half else "present"
     elif not over:
         status = "working"  # out for lunch, or gone early: the day decides when it is over
     else:
         status = "half_day"
     late = 0
-    if ins and not off:
+    if ins and not off and not (leave and leave.half != "second"):  # nobody is late in the free half
         late = int((ins[0] - datetime.combine(f.day, f.shift.start, INDIA)).total_seconds() // 60)
         late = late if late > f.late_after_minutes else 0
     return DayResult(status, minutes, late, ins[0] if ins else None, outs[-1] if outs else None, flags)
