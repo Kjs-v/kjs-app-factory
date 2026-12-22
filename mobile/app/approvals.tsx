@@ -1,0 +1,77 @@
+import { router } from "expo-router";
+import { useState } from "react";
+import { ScrollView } from "react-native";
+import type { Correction, Face, ReviewItem } from "@api";
+import { call } from "@/core/api";
+import { useList, useSend } from "@/core/query";
+import { space } from "@/core/theme";
+import { Button, Card, Input, Load, Problem, Row, Screen, T, Tag } from "@/core/ui";
+import { useWords, type Word } from "@/core/words";
+import { PrivatePhoto } from "@/features/team/photo";
+import { useMe } from "@/features/session/session";
+
+const TABS: { key: Word; need: string }[] = [{ key: "punches", need: "punches.review" }, { key: "corrections", need: "corrections.decide" }, { key: "faces", need: "faces.review" }];
+
+export default function Approvals() {
+  const { t } = useWords();
+  const me = useMe();
+  const tabs = TABS.filter((x) => me.permissions.includes(x.need));
+  const [tab, setTab] = useState<Word | undefined>(tabs[0]?.key);
+  return (
+    <Screen edges={["top", "bottom"]} footer={<Button label={t("close")} onPress={() => router.back()} />}>
+      <T size="title" bold accessibilityRole="header">{t("approvals")}</T>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s }}>{tabs.map((x) => <Button key={x.key} label={t(x.key)} look={tab === x.key ? "main" : "plain"} onPress={() => setTab(x.key)} />)}</ScrollView>
+      {tab === "punches" && <Punches />}{tab === "corrections" && <Corrections />}{tab === "faces" && <Faces />}
+    </Screen>
+  );
+}
+function Decide({ path }: { path: string }) {
+  const { t } = useWords();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const send = useSend((approve: boolean) => call("POST", path, { approve, note: approve ? "" : note }));
+  return (
+    <>
+      <Problem error={send.error} />
+      {open ? <><Input label={t("reason")} value={note} onChangeText={setNote} multiline maxLength={300} autoFocus /><Button look="danger" label={t("reject")} disabled={note.trim().length < 3} busy={send.isPending} onPress={() => send.mutate(false)} /><Button look="quiet" label={t("cancel")} onPress={() => setOpen(false)} /></>
+        : <Row style={{ flexWrap: "nowrap" }}><Button look="main" label={t("approve")} busy={send.isPending} onPress={() => send.mutate(true)} style={{ flex: 1 }} /><Button look="danger" label={t("reject")} disabled={send.isPending} onPress={() => setOpen(true)} style={{ flex: 1 }} /></Row>}
+    </>
+  );
+}
+type Q = { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
+function More({ q }: { q: Q }) {
+  const { t } = useWords();
+  return q.hasNextPage ? <Button label={t("more_items")} busy={q.isFetchingNextPage} onPress={() => q.fetchNextPage()} /> : null;
+}
+function Punches() {
+  const w = useWords();
+  const q = useList<ReviewItem>("/punches/waiting");
+  return <><Load q={q} empty={w.t("all_done")}>{(items) => items.map((r) => (
+    <Card key={r.punch.id}>
+      <T size="large" bold>{r.name}</T><T soft>{r.employee_code}{r.site_name ? `, ${r.site_name}` : ""}</T>
+      <T>{w.t(r.punch.kind === "in" ? "punch_in" : "punch_out")} {w.time(r.punch.at)}, {w.day(r.punch.day)}</T>
+      <Row>{r.punch.flags.map((f) => <Tag key={f} tone="wait">{w.why(f)}</Tag>)}</Row>
+      {r.punch.distance_m !== null && <T soft>{w.t("m_away", { n: r.punch.distance_m })}</T>}
+      {r.has_photo && <PrivatePhoto path={`/punches/${r.punch.id}/photo`} who={r.name} />}
+      <Decide path={`/punches/${r.punch.id}/decision`} />
+    </Card>
+  ))}</Load><More q={q} /></>;
+}
+function Corrections() {
+  const w = useWords();
+  const q = useList<Correction>("/corrections/waiting");
+  return <><Load q={q} empty={w.t("all_done")}>{(items) => items.map((c) => (
+    <Card key={c.id}>
+      <T size="large" bold>{c.name}</T><T soft>{c.employee_code}, {w.day(c.day)}</T>
+      <T>{w.t("asks_for", { in: w.time(c.asked_in), out: w.time(c.asked_out) })}</T><T soft>{w.t("on_record", { in: w.time(c.first_in), out: w.time(c.last_out) })}</T><T>{c.reason}</T>
+      <Decide path={`/corrections/${c.id}/decision`} />
+    </Card>
+  ))}</Load><More q={q} /></>;
+}
+function Faces() {
+  const w = useWords();
+  const q = useList<Face>("/faces/waiting");
+  return <><T soft>{w.t("face_check_help")}</T><Load q={q} empty={w.t("all_done")}>{(items) => items.map((f) => (
+    <Card key={f.id}><T size="large" bold>{f.name}</T><T soft>{f.employee_code}</T><PrivatePhoto path={`/faces/${f.id}/photo`} who={f.name} /><Decide path={`/faces/${f.id}/decision`} /></Card>
+  ))}</Load><More q={q} /></>;
+}

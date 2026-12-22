@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -9,6 +10,7 @@ from app.core import errors, limits, logging
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.modules.attendance.router import router as attendance
+from app.modules.attendance.schemas import PunchIn
 from app.modules.audit.router import router as audit
 from app.modules.company.router import router as company
 from app.modules.employees.router import router as employees
@@ -60,3 +62,15 @@ async def ready() -> JSONResponse:
     except Exception:  # noqa: S110  the answer says which part is down
         pass
     return JSONResponse(state, status_code=200 if all(state.values()) else 503)
+
+
+def openapi() -> dict:
+    """The punch travels as JSON inside a form, so FastAPI doesn't list its fields. The apps need them."""
+    if app.openapi_schema is None:
+        schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+        schema["components"]["schemas"]["PunchIn"] = PunchIn.model_json_schema()
+        app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = openapi  # type: ignore[method-assign]

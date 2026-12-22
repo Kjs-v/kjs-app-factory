@@ -1889,6 +1889,93 @@
     "title": "PunchAnswer",
     "type": "object"
    },
+   "PunchIn": {
+    "properties": {
+     "accuracy_m": {
+      "anyOf": [
+       {
+        "maximum": 100000,
+        "minimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Accuracy M"
+     },
+     "captured_at": {
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+     },
+     "client_event_id": {
+      "format": "uuid",
+      "title": "Client Event Id",
+      "type": "string"
+     },
+     "clock_changed": {
+      "default": false,
+      "title": "Clock Changed",
+      "type": "boolean"
+     },
+     "fake_location": {
+      "default": false,
+      "title": "Fake Location",
+      "type": "boolean"
+     },
+     "kind": {
+      "enum": [
+       "in",
+       "out"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "maximum": 90,
+        "minimum": -90,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Lat"
+     },
+     "lng": {
+      "anyOf": [
+       {
+        "maximum": 180,
+        "minimum": -180,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Lng"
+     },
+     "sent_at": {
+      "format": "date-time",
+      "title": "Sent At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "client_event_id",
+     "kind",
+     "captured_at",
+     "sent_at"
+    ],
+    "title": "PunchIn",
+    "type": "object"
+   },
    "PunchOut": {
     "properties": {
      "at": {
@@ -3008,6 +3095,28 @@
      }
     },
     "summary": "My Month",
+    "tags": [
+     "attendance"
+    ]
+   }
+  },
+  "/v1/attendance/me/now": {
+   "get": {
+    "description": "The day that is running now. At 2 in the night that is still yesterday for a night shift.",
+    "operationId": "my_shift_v1_attendance_me_now_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DayDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "My Shift",
     "tags": [
      "attendance"
     ]

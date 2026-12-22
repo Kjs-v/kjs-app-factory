@@ -1,0 +1,259 @@
+// A worker and a supervisor use the phone app: face photo, punches, wrong place, wrong face, no network, corrections.
+// The camera shows test photos and the place is made up, but the server and the face check are the real ones.
+import { chromium } from "playwright-core";
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { extname, join } from "node:path";
+
+const API = process.env.API ?? "http://localhost:8000";
+const APP = "http://localhost:8081";
+const OUT = process.env.OUT ?? "shots";
+const DIST = "../mobile/dist/web";
+const PHOTOS = "../backend/tests/photos";
+mkdirSync(OUT, { recursive: true });
+const TYPES = { ".js": "text/javascript", ".html": "text/html", ".ttf": "font/ttf", ".png": "image/png", ".json": "application/json" };
+const server = createServer((q, r) => {
+  let f = join(DIST, decodeURIComponent(new URL(q.url, APP).pathname));
+  if (!existsSync(f) || !extname(f)) f = join(DIST, "index.html");
+  r.writeHead(200, { "Content-Type": TYPES[extname(f)] ?? "application/octet-stream" }).end(readFileSync(f));
+}).listen(8081);
+
+let bad = 0;
+const check = (ok, name, extra = "") => { if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", name, extra); };
+
+async function api(path, body, token) {
+  const r = await fetch(`${API}/v1${path}`, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(`${path} ${r.status} ${await r.text()}`);
+  return r.status === 204 ? null : r.json();
+}
+/** Fresh people for every run, all at the head office under Ramesh (SUP1). */
+async function people(n) {
+  const { access_token: t } = await api("/auth/verify", { employee_code: "ADMIN1", code: "000000" });
+  const site = (await api("/sites", null, t)).find((s) => s.code === "HO");
+  const shift = (await api("/shifts", null, t)).find((s) => s.name === "General");
+  const boss = (await api("/employees?search=SUP1", null, t)).items[0];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const code = `P${Date.now() % 10_000_000}${i}`;
+    await api("/employees", { employee_code: code, name: `Farhan Test ${code}`, joined_on: "2026-12-01", site_id: site.id, shift_id: shift.id, supervisor_id: boss.id, department: "Quality", job_title: "Operator" }, t);
+    out.push(code);
+  }
+  return { codes: out, site };
+}
+
+const browser = await chromium.launch({ channel: "chrome" });
+const photo = (n) => `data:image/jpeg;base64,${readFileSync(`${PHOTOS}/${n}.jpg`).toString("base64")}`;
+const faces = Object.fromEntries(["a1", "a2", "b1"].map((n) => [n, photo(n)]));
+
+async function phone(id, { size = { width: 390, height: 844 }, place, language = "English", scale = 1 }) {
+  const context = await browser.newContext({ viewport: size, permissions: ["geolocation", "camera"], geolocation: { latitude: place.lat, longitude: place.lng, accuracy: 12 }, hasTouch: true, isMobile: true, timezoneId: "America/New_York", locale: "en-IN" });
+  await context.addInitScript(({ faces, scale }) => {
+    window.__face = "a1";
+    const canvas = document.createElement("canvas");
+    canvas.width = 720; canvas.height = 960;
+    const pictures = Object.fromEntries(Object.entries(faces).map(([k, v]) => { const i = new Image(); i.src = v; return [k, i]; }));
+    const draw = () => {
+      const i = pictures[window.__face], g = canvas.getContext("2d");
+      g.fillStyle = "#777"; g.fillRect(0, 0, 720, 960);
+      if (i?.width) { const s = Math.max(720 / i.width, 960 / i.height); g.drawImage(i, (720 - i.width * s) / 2, (960 - i.height * s) / 2, i.width * s, i.height * s); }
+    };
+    setInterval(draw, 100);
+    navigator.mediaDevices.getUserMedia = async () => { draw(); return canvas.captureStream(10); };
+    if (scale !== 1) addEventListener("DOMContentLoaded", () => { document.documentElement.style.zoom = String(scale); });
+  }, { faces, scale });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", (e) => check(false, "script error", e.message.slice(0, 300)));
+  page.on("console", (m) => { if (m.type() === "error" && !/status of|ERR_/.test(m.text())) check(false, "console", m.text().slice(0, 300)); });
+  await page.goto(APP);
+  if (language !== "English") await page.getByRole("radio", { name: language }).click();
+  const hi = language !== "English";
+  await page.getByLabel(hi ? "कर्मचारी आईडी" : "Employee ID").fill(id);
+  await page.getByRole("button", { name: hi ? "मेरे पास HR का कोड है" : "I have a code from HR" }).click();
+  await page.getByLabel(hi ? "कोड" : "Code", { exact: true }).fill("000000");
+  await page.getByRole("button", { name: hi ? "साइन इन" : "Sign in" }).click();
+  const read = page.getByRole("button", { name: hi ? "मैंने पढ़ लिया" : "I have read this" });
+  const home = page.getByRole("button", { name: hi ? /^पंच (इन|आउट)$/ : /^Punch (in|out)$/ });
+  await read.or(home).first().waitFor();
+  if (await read.isVisible()) { await shot(page, "notice"); await read.click(); }
+  await home.first().waitFor();
+  return page;
+}
+const shot = (page, name) => page.screenshot({ path: `${OUT}/m_${name}.png` });
+const face = (page, name) => page.evaluate((n) => { window.__face = n; }, name);
+const press = (page, name) => page.getByRole("button", { name, exact: true }).last().click();
+// Only the server is cut off. A real phone has all screens inside the app, a browser loads them one by one
+const network = (page, on) => (on ? page.context().unroute(`${API}/**`) : page.context().route(`${API}/**`, (r) => r.abort()));
+async function punch(page, kind) {
+  await press(page, kind);
+  await press(page, "Take the selfie");
+}
+
+async function worker(code, site) {
+  const page = await phone(code, { place: site });
+  await page.getByText("Add your face photo").waitFor();
+  await shot(page, "home_new");
+  await press(page, "Punch in");
+  await page.getByText("Add your face photo first, then punch").waitFor();
+  check(true, "no punch before there is a face photo");
+  await press(page, "Add your face photo");
+  check(await page.getByRole("button", { name: "Take the photo" }).isDisabled(), "no photo without agreeing");
+  await page.getByRole("checkbox").click();
+  await shot(page, "face");
+  await press(page, "Take the photo");
+  await page.waitForTimeout(700);
+  await press(page, "Take the selfie");
+  await page.getByText("Sent. Your supervisor will approve it.").waitFor();
+  check(true, "face photo sent");
+  await press(page, "OK");
+  await page.getByText("Your face photo waits for approval").first().waitFor();
+
+  await page.context().setGeolocation({ latitude: site.lat + 0.02, longitude: site.lng, accuracy: 12 });
+  await press(page, "Punch in");
+  await page.getByText("You are outside your work site").waitFor();
+  check(await page.getByText("You are 2.2 km from the middle of the site").isVisible(), "outside the circle is refused, with the distance");
+  await shot(page, "outside");
+  await page.context().setGeolocation({ latitude: site.lat, longitude: site.lng, accuracy: 900 });
+  await press(page, "Try again");
+  await page.getByText("The phone is not sure where you are").waitFor({ timeout: 20000 });
+  check(true, "a weak GPS reading is refused");
+  await page.context().setGeolocation({ latitude: site.lat + 0.0005, longitude: site.lng, accuracy: 12 });
+  await press(page, "Try again");
+  await face(page, "b1");
+  await page.waitForTimeout(500);
+  await shot(page, "camera");
+  await press(page, "Take the selfie");
+  await page.getByText("The selfie does not match your face photo").waitFor();
+  check(true, "another person's face is refused");
+  await shot(page, "wrong_face");
+  await face(page, "a2");
+  await press(page, "Try again");
+  await page.waitForTimeout(500);
+  await press(page, "Take the selfie");
+  await page.getByText(/Punched in at \d\d:\d\d/).waitFor();
+  check(true, "the right face at the right place punches in");
+  await shot(page, "done");
+  await press(page, "OK");
+  await page.getByText(/In since/).first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "home_in");
+
+  // No network: the punch is kept, survives a closed app, and goes later
+  await network(page, false);
+  await punch(page, "Punch out");
+  await page.getByText(/Saved on this phone at/).waitFor();
+  await shot(page, "offline");
+  await press(page, "OK");
+  await page.getByText("1 waiting to be sent").first().waitFor();
+  check(await page.getByText(/Out at/).first().isVisible(), "a punch without network is kept and shown");
+  await network(page, true);
+  await page.reload();
+  await page.evaluate(() => { window.__face = "a2"; });
+  await page.getByText(/^in \d\d:\d\d, out/).waitFor();
+  check((await page.getByText("1 waiting to be sent").count()) === 0, "it is sent by itself when the network is back");
+
+  // Without network the wrong face can't be noticed at once. The person must hear about it later
+  await network(page, false);
+  await press(page, "Punch in");
+  await face(page, "b1");
+  await page.waitForTimeout(500);
+  await press(page, "Take the selfie");
+  await page.getByText(/Saved on this phone at/).waitFor();
+  await network(page, true);
+  await press(page, "OK");
+  await press(page, "Send now");
+  await page.getByText(/The punch in of .* was not accepted/).waitFor();
+  check(await page.getByText(/Out at/).first().isVisible(), "a punch refused later is told, and the person is still out");
+  await shot(page, "refused_later");
+  await press(page, "OK");
+  await page.getByText(/was not accepted/).waitFor({ state: "detached" });
+  await face(page, "a2");
+
+  await page.getByRole("tab", { name: "My days" }).click();
+  await page.getByText("Being checked").first().waitFor();
+  await shot(page, "days");
+  await page.getByRole("button", { name: /^\w{3}, \d+ \w+/ }).last().click();
+  await page.waitForURL("**/day/**");
+  await press(page, "Ask for a correction");
+  const was = await page.getByLabel("Time in", { exact: true }).inputValue();
+  await page.getByLabel("Time in", { exact: true }).fill("25:99");
+  await page.getByLabel("Reason").fill("Forgot to punch");
+  await press(page, "Send");
+  await page.getByText("Write the time like 09:00").waitFor();
+  check(true, "an impossible time is refused");
+  await shot(page, "correction");
+  await page.getByLabel("Time in", { exact: true }).fill(was);
+  await page.getByLabel("Time out", { exact: true }).fill("");
+  await press(page, "Send");
+  await page.getByText("Sent to your supervisor").waitFor();
+  check(true, "correction asked");
+  return page;
+}
+
+async function supervisor(code, site) {
+  const page = await phone("SUP1", { place: site });
+  await page.getByRole("tab", { name: "Team" }).click();
+  await page.getByText(/of \d+ are in/).waitFor();
+  await page.getByLabel("Search by name or ID").fill(code);
+  await page.getByText(`Farhan Test ${code}`).waitFor();
+  await shot(page, "team");
+  await page.getByRole("button", { name: /^Approvals/ }).click();
+  const decide = async (tab) => {
+    await press(page, tab);
+    const name = page.getByText(`Farhan Test ${code}`, { exact: true }).last();
+    await name.waitFor();
+    const card = name.locator("xpath=..");
+    if (tab === "Face photos") { await card.getByRole("button", { name: "Show the photo" }).click(); await card.getByRole("img").first().waitFor(); await shot(page, "approve_face"); }
+    // Two punches may wait for the same person
+    for (let left = await page.getByText(`Farhan Test ${code}`, { exact: true }).count() - 1; left > 0; left--) {
+      await card.getByRole("button", { name: "Approve" }).click();
+      await page.waitForFunction(([t, n]) => [...document.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent === t).length <= n, [`Farhan Test ${code}`, left]);
+    }
+    check(true, `supervisor approves: ${tab}`);
+  };
+  await decide("Punches");
+  await decide("Face photos");
+  await decide("Corrections");
+  await page.context().close();
+}
+
+async function small(code, site) {
+  // The smallest phones (iPhone SE 1, old Android), Hindi, and very large text
+  const page = await phone(code, { place: site, size: { width: 320, height: 568 }, language: "हिन्दी", scale: 1.25 });
+  await page.waitForTimeout(500);
+  for (const [tab, name] of [["होम", "home"], ["मेरे दिन", "days"], ["और", "more"]]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await page.waitForTimeout(500);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(wide <= 1, `small phone, Hindi, large text: ${name}`, wide > 1 ? `${wide}px too wide` : "");
+    await shot(page, `small_${name}`);
+  }
+  await page.context().close();
+}
+
+try {
+  const { codes, site } = await people(2);
+  const [page] = await Promise.all([worker(codes[0], site), small(codes[1], site)]);
+  await supervisor(codes[0], site);
+  await page.goto(APP);
+  await page.getByRole("tab", { name: /More/ }).click();
+  await page.getByRole("button", { name: /^Messages/ }).click();
+  await page.getByText(/face photo (was|is) approved/i).last().waitFor();
+  check(true, "the worker is told");
+  await shot(page, "messages");
+  await press(page, "Close");
+  await page.getByText("Approved", { exact: true }).first().waitFor();
+  await shot(page, "more");
+  await press(page, "Sign out");
+  await press(page, "Sign out");
+  await page.getByLabel("Employee ID").waitFor();
+  check(true, "signed out");
+} catch (e) {
+  check(false, "stopped", String(e).slice(0, 700));
+  let i = 0;
+  for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${OUT}/m_stop${i++}.png` }).catch(() => {});
+}
+await browser.close();
+server.close();
+console.log(bad ? `${bad} problems` : "all good");
+process.exit(bad ? 1 : 0);

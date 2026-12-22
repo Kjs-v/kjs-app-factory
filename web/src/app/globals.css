@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "@fontsource-variable/onest";
+@import "leaflet/dist/leaflet.css";
+
+/* All colours live here. Change these and the whole site changes. */
+@theme {
+  --font-sans: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-ground: #f1f5f4;
+  --color-surface: #ffffff;
+  --color-ink: #12231f;
+  --color-soft: #546660;
+  --color-line: #d5dfdb;
+  --color-brand: #0b6b57;
+  --color-brand-deep: #084f40;
+  --color-brand-tint: #dff0ea;
+  --color-in: #1c8a5f;
+  --color-in-tint: #dcf3e7;
+  --color-wait: #8a5a00;
+  --color-wait-fill: #e9a820;
+  --color-wait-tint: #fdf0d1;
+  --color-stop: #b3341f;
+  --color-stop-tint: #fbe3de;
+  --color-calm: #3d5a80;
+  --color-calm-tint: #e3ebf5;
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-brand) 55%, transparent);
+  outline-offset: 2px;
+}
+table {
+  font-variant-numeric: tabular-nums;
+}
+dialog::backdrop {
+  background: rgb(18 35 31 / 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+input[type="range"] {
+  accent-color: var(--color-brand);
+  padding: 0;
+  border: 0;
+}

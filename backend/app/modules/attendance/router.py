@@ -10,7 +10,7 @@ from app.core import clock, limits
 from app.core.db import get_db
 from app.core.errors import bad
 from app.core.paging import MAX, Page
-from app.modules.attendance import punching, reviews, views
+from app.modules.attendance import days, punching, reviews, views
 from app.modules.attendance.schemas import (
     AssistIn,
     AttemptOut,
@@ -99,6 +99,12 @@ async def decide_punch(punch_id: uuid.UUID, body: DecisionIn, me: Reviewer, db: 
 @router.get("/attendance/me")
 async def my_month(me: Anyone, db: Db, month: str) -> MonthOut:
     return await views.month(db, me.id, reviews.month_of(month))
+
+
+@router.get("/attendance/me/now")
+async def my_shift(me: Anyone, db: Db) -> DayDetail:
+    """The day that is running now. At 2 in the night that is still yesterday for a night shift."""
+    return await views.day(db, me.id, await days.work_day(db, me.id, clock.now()), own=True)
 
 
 @router.get("/attendance/me/{day}")

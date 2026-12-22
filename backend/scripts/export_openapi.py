@@ -1,4 +1,5 @@
 """Writes the API description the apps' types are made from:  python scripts/export_openapi.py"""
+
 import json
 import sys
 from pathlib import Path

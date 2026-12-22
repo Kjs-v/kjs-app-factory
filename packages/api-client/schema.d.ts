@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/attendance/me/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Shift
+         * @description The day that is running now. At 2 in the night that is still yesterday for a night shift.
+         */
+        get: operations["my_shift_v1_attendance_me_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/attendance/me/{day}": {
         parameters: {
             query?: never;
@@ -1665,6 +1685,54 @@ export interface components {
              */
             result: "stored" | "duplicate" | "refused";
         };
+        /** PunchIn */
+        PunchIn: {
+            /**
+             * Accuracy M
+             * @default null
+             */
+            accuracy_m: number | null;
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /**
+             * Client Event Id
+             * Format: uuid
+             */
+            client_event_id: string;
+            /**
+             * Clock Changed
+             * @default false
+             */
+            clock_changed: boolean;
+            /**
+             * Fake Location
+             * @default false
+             */
+            fake_location: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "in" | "out";
+            /**
+             * Lat
+             * @default null
+             */
+            lat: number | null;
+            /**
+             * Lng
+             * @default null
+             */
+            lng: number | null;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+        };
         /** PunchOut */
         PunchOut: {
             /**
@@ -2184,6 +2252,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_shift_v1_attendance_me_now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayDetail"];
                 };
             };
         };

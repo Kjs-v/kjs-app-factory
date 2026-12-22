@@ -1,0 +1,92 @@
+// The only owner of waiting punches. A punch is saved here first; only then the app says that it worked.
+import { randomUUID } from "expo-crypto";
+import type { PunchAnswer } from "@api";
+import { ApiError, call } from "@/core/api";
+import { attach, dropPhoto, keepPhoto } from "@/core/files";
+import type { Place } from "@/core/geo";
+import { store } from "@/core/store";
+import type { PunchRow } from "@/core/store.types";
+
+export type NewPunch = { employeeId: string; kind: "in" | "out"; at: Date; place: Place | null; photo: string | null };
+export type Result = { state: "sent"; answer: PunchAnswer } | { state: "refused"; code: string; distance: number | null } | { state: "waiting" };
+
+const listeners = new Set<() => void>();
+export const onQueueChange = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+export const tell = () => listeners.forEach((f) => f());
+
+export async function savePunch(p: NewPunch): Promise<string> {
+  const id = randomUUID();
+  const photo = p.photo ? await keepPhoto(p.photo, id) : null;
+  const body = JSON.stringify({
+    client_event_id: id, kind: p.kind, captured_at: p.at.toISOString(), lat: p.place?.lat ?? null, lng: p.place?.lng ?? null,
+    accuracy_m: p.place?.accuracy_m ?? null, fake_location: p.place?.fake ?? false,
+  });
+  try {
+    await store.add({ id, employee_id: p.employeeId, kind: p.kind, captured_at: p.at.toISOString(), body, photo });
+  } catch (e) {
+    if (photo) dropPhoto(photo);
+    throw e;
+  }
+  tell();
+  return id;
+}
+
+async function send(row: PunchRow): Promise<Result> {
+  const build = async () => {
+    const form = new FormData();
+    form.append("data", JSON.stringify({ ...JSON.parse(row.body), sent_at: new Date().toISOString() }));
+    if (row.photo) await attach(form, "selfie", row.photo);
+    return form;
+  };
+  await store.tried(row.id);
+  const answer = await call<PunchAnswer>("POST", "/punches", build, 45);
+  // The answer first, then the photo: a crash in between only leaves a small file
+  const refused = answer.result === "refused";
+  await store.mark(row.id, refused ? "refused" : "sent", answer.code ?? null);
+  if (refused && ((await store.get("last_punch")) ?? "").includes(row.captured_at)) await store.set("last_punch", null); // it didn't happen
+  if (row.photo) {
+    dropPhoto(row.photo);
+    await store.photoGone(row.id);
+  }
+  return refused ? { state: "refused", code: answer.code ?? "refused", distance: answer.distance_m ?? null } : { state: "sent", answer };
+}
+
+let running: Promise<Map<string, Result>> | null = null;
+/** Sends everything that waits, oldest first, one at a time. Everybody who calls this shares the same run. */
+export function flush(employeeId: string): Promise<Map<string, Result>> {
+  running ??= (async () => {
+    const results = new Map<string, Result>();
+    for (const row of await store.waiting(employeeId)) {
+      try {
+        results.set(row.id, await send(row));
+        tell();
+      } catch (e) {
+        // A broken row must not hold back the ones behind it. No network or signed out: stop and try later
+        if (e instanceof ApiError && [400, 413, 422].includes(e.status)) {
+          if (row.tries >= 5) await store.mark(row.id, "refused", "broken"); // stays on the phone, and the person is told
+          continue;
+        }
+        break;
+      }
+    }
+    return results;
+  })().finally(() => { running = null; });
+  return running;
+}
+
+/** Sends one new punch and waits for the answer. If another run was busy, it goes once more. */
+export async function sendNow(id: string, employeeId: string): Promise<Result> {
+  let r = (await flush(employeeId)).get(id);
+  if (!r && (await store.waiting(employeeId)).some((x) => x.id === id)) r = (await flush(employeeId)).get(id);
+  if (r?.state === "refused") await seen(id); // the punch screen tells it right away
+  return r ?? { state: "waiting" };
+}
+
+export const refusedLater = (employeeId: string) => store.refused(employeeId);
+export async function seen(id: string, code: string | null = null) {
+  await store.mark(id, "seen", code);
+  tell();
+}
+
+export const waitingCount = async (employeeId: string) => (await store.waiting(employeeId)).length;
+export const tidy = () => store.tidy(new Date(Date.now() - 30 * 86400_000).toISOString());

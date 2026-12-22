@@ -129,6 +129,7 @@ EVERYBODY = {
     "/v1/punches",
     "/v1/attendance/me",
     "/v1/attendance/me/{day}",
+    "/v1/attendance/me/now",
     "/v1/corrections",
     "/v1/corrections/mine",
     "/v1/corrections/{correction_id}/cancel",

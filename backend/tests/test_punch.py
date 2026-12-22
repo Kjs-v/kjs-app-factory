@@ -119,6 +119,9 @@ async def test_future_punch_is_impossible(world):
 async def test_night_shift(world):
     clock.set_for_tests(india(TODAY, 20, 50))
     await world.nightly.punch("in")
+    clock.set_for_tests(india(TODAY + timedelta(days=1), 2))
+    now = (await world.nightly.get("/attendance/me/now")).json()
+    assert now["day"] == str(TODAY) and "inside" in now["summary"]["flags"]
     clock.set_for_tests(india(TODAY + timedelta(days=1), 6, 10))
     await world.nightly.punch("out")
     day = await world.nightly.day(TODAY)
@@ -223,6 +226,15 @@ async def test_no_face_and_two_faces(world, models):
     await enrol(world.worker)
     grey = cv2.imencode(".jpg", np.full((600, 480, 3), 127, np.uint8))[1].tobytes()
     assert (await world.worker.punch("in", selfie=grey))["code"] == "face_no_face"
+    far = np.full((960, 720, 3), 127, np.uint8)
+    far[300:500, 280:440] = cv2.resize(cv2.imdecode(np.frombuffer(photo("a1"), np.uint8), 1), (160, 200))
+    r = await world.worker.punch("in", selfie=cv2.imencode(".jpg", far)[1].tobytes())
+    assert r["code"] == "face_too_small"
+    # Where faces are only reviewed, the same photo is stored and marked
+    await set_site(world.site.id, face_policy="review")
+    r = await world.worker.punch("in", selfie=cv2.imencode(".jpg", far)[1].tobytes())
+    assert r["result"] == "stored" and "face_too_small" in r["punch"]["flags"]
+    await set_site(world.site.id, face_policy="block")
     a, b = (cv2.resize(cv2.imdecode(np.frombuffer(photo(n), np.uint8), 1), (480, 600)) for n in ("a1", "b1"))
     both = cv2.imencode(".jpg", np.hstack([a, b]))[1].tobytes()
     assert (await world.worker.punch("in", selfie=both))["code"] == "face_many_faces"
@@ -273,8 +285,7 @@ async def test_missed_nights_are_caught_up(world, db):
                     t.AttendanceDay.employee_id == world.worker.id
                 )
             )
-        )
-        .all()
+        ).all()
     )
     assert all(
         states[TODAY + timedelta(days=i)] == ("weekly_off" if i == 4 else "absent") for i in range(6)

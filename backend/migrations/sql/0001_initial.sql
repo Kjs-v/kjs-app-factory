@@ -208,7 +208,7 @@ CREATE TABLE punches ( -- append-only: the truth
   flags text[] NOT NULL DEFAULT '{}',
   needs_review boolean NOT NULL DEFAULT false,
   face_result text NOT NULL DEFAULT 'not_checked' CHECK (face_result IN
-    ('not_checked','match','mismatch','no_face','many_faces','not_enrolled','unavailable')),
+    ('not_checked','match','mismatch','no_face','many_faces', 'too_small','not_enrolled','unavailable')),
   face_score real,
   source text NOT NULL CHECK (source IN ('phone','supervisor','correction')),
   device_id uuid,

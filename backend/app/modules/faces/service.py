@@ -92,7 +92,7 @@ async def enrol(db: AsyncSession, me: Me, photo: bytes, consent: bool) -> None:
 
 @dataclass(frozen=True)
 class Match:
-    result: str  # match, mismatch, no_face, many_faces, not_enrolled, unavailable
+    result: str  # match, mismatch, no_face, many_faces, too_small, not_enrolled, unavailable
     score: float | None = None
     approved: bool = False
 
@@ -112,7 +112,7 @@ async def templates(db: AsyncSession, employee_id: uuid.UUID) -> list[tuple[byte
 
 
 def compare(reading: engine.Reading, known: list[tuple[bytes, bool]], threshold: float) -> Match:
-    if reading.problem in ("many_faces", "unavailable"):
+    if reading.problem in ("many_faces", "too_small", "unavailable"):
         return Match(reading.problem)
     if reading.problem:
         return Match("no_face")
