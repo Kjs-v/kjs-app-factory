@@ -1,0 +1,7 @@
+{
+  "name": "api-client",
+  "private": true,
+  "description": "Types made from the API. Never edit schema.d.ts by hand: run npm run build",
+  "scripts": { "build": "openapi-typescript openapi.json -o schema.d.ts" },
+  "devDependencies": { "openapi-typescript": "7.13.0", "typescript": "5.9.3" }
+}
