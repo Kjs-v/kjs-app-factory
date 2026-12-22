@@ -1,0 +1,68 @@
+# Everything in one go:  docker compose -f docker/compose.yml --env-file docker/.env up -d --build
+# First time: copy docker/.env.example to docker/.env and fill it in.
+name: kjs-app
+x-api: &api
+  build: { context: .., dockerfile: docker/api.Dockerfile }
+  image: kjs-app-api
+  restart: unless-stopped
+  environment: &env
+    KJS_ENV: ${KJS_ENV:-development}
+    KJS_DATABASE_URL: postgresql+asyncpg://kjs_app:${KJS_APP_PASSWORD:?}@db:5432/kjs_people
+    KJS_REDIS_URL: redis://redis:6379/0
+    KJS_SECRET_KEY: ${KJS_SECRET_KEY:?}
+    KJS_DATA_KEY: ${KJS_DATA_KEY:?}
+    KJS_TRUSTED_PROXIES: ${KJS_TRUSTED_PROXIES:-1}
+    KJS_DEV_LOGIN_CODE: ${KJS_DEV_LOGIN_CODE:-}
+    KJS_STORAGE: ${KJS_STORAGE:-local}
+    KJS_S3_ENDPOINT: ${KJS_S3_ENDPOINT:-}
+    KJS_S3_BUCKET: ${KJS_S3_BUCKET:-}
+    KJS_S3_KEY: ${KJS_S3_KEY:-}
+    KJS_S3_SECRET: ${KJS_S3_SECRET:-}
+    KJS_SMTP_HOST: ${KJS_SMTP_HOST:-}
+    KJS_SMTP_USER: ${KJS_SMTP_USER:-}
+    KJS_SMTP_PASSWORD: ${KJS_SMTP_PASSWORD:-}
+    KJS_MAIL_FROM: ${KJS_MAIL_FROM:-KJS People <no-reply@localhost>}
+  volumes: [files:/app/var]
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_PASSWORD: "${KJS_OWNER_PASSWORD:?}", KJS_OWNER_PASSWORD: "${KJS_OWNER_PASSWORD:?}", KJS_APP_PASSWORD: "${KJS_APP_PASSWORD:?}" }
+    volumes: [db:/var/lib/postgresql/data, ./init-roles.sh:/docker-entrypoint-initdb.d/init-roles.sh:ro]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U kjs_owner -d kjs_people -h 127.0.0.1"], interval: 5s, retries: 20 }
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes
+    volumes: [redis:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+  migrate:
+    build: { context: .., dockerfile: docker/api.Dockerfile }
+    image: kjs-app-api
+    command: alembic upgrade head
+    environment:
+      <<: *env
+      KJS_MIGRATION_DATABASE_URL: postgresql+asyncpg://kjs_owner:${KJS_OWNER_PASSWORD:?}@db:5432/kjs_people
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    <<: *api
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/live')"], interval: 15s, start_period: 20s }
+  worker-fast: { <<: *api, command: celery -A app.worker.celery_app worker -Q fast -c 1 -l info }
+  worker-slow: { <<: *api, command: celery -A app.worker.celery_app worker -Q slow -c 1 -l info }
+  beat: { <<: *api, command: celery -A app.worker.celery_app beat -l info -s /tmp/beat }
+  web:
+    build: { context: .., dockerfile: docker/web.Dockerfile }
+    restart: unless-stopped
+    environment: { API_URL: "http://api:8000", INSECURE_COOKIES: "${INSECURE_COOKIES:-}" }
+    depends_on: { api: { condition: service_healthy } }
+  nginx:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports: ["${KJS_PORT:-8080}:80"]
+    volumes: [./nginx.conf:/etc/nginx/conf.d/default.conf:ro]
+    depends_on: [api, web]
+volumes: { db: , redis: , files: }

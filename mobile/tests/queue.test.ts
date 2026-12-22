@@ -1,0 +1,91 @@
+import { ApiError, call } from "@/core/api";
+import { dropPhoto, keepPhoto } from "@/core/files";
+import { store } from "@/core/store";
+import type { PunchRow } from "@/core/store.types";
+import { flush, savePunch, sendNow } from "@/features/punch/queue";
+
+let mockRows: PunchRow[] = [];
+const mockNotes = new Map<string, string>();
+jest.mock("expo-crypto", () => ({ randomUUID: () => `id-${Math.random()}` }));
+jest.mock("@/core/api", () => ({ ApiError: class extends Error { status; code; constructor(mockStatus: number, mockCode: string) { super(mockCode); this.status = mockStatus; this.code = mockCode; } }, call: jest.fn() }));
+jest.mock("@/core/files", () => ({ keepPhoto: jest.fn(async (_: string, id: string) => `${id}.jpg`), dropPhoto: jest.fn(), attach: jest.fn(async () => true) }));
+jest.mock("@/core/store", () => {
+  const change = (id: string, v: object) => { mockRows = mockRows.map((r) => (r.id === id ? { ...r, ...v } : r)); };
+  return { store: {
+    add: jest.fn(async (p: object) => { mockRows.push({ ...p, state: "waiting", code: null, tries: 0, sent_at: null } as PunchRow); }),
+    waiting: async (e: string) => mockRows.filter((r) => r.employee_id === e && r.state === "waiting"),
+    refused: async (e: string) => mockRows.filter((r) => r.employee_id === e && r.state === "refused"),
+    mark: async (id: string, state: string, code: string | null) => change(id, { state, code }),
+    tried: async (id: string) => change(id, { tries: (mockRows.find((r) => r.id === id)?.tries ?? 0) + 1 }),
+    photoGone: async (id: string) => change(id, { photo: null }),
+    get: async (k: string) => mockNotes.get(k) ?? null, set: async (k: string, v: string | null) => { if (v === null) mockNotes.delete(k); else mockNotes.set(k, v); },
+  } };
+});
+const server = call as jest.Mock;
+const place = { lat: 26.8, lng: 80.9, accuracy_m: 10, fake: false };
+const save = (employeeId = "e1", kind: "in" | "out" = "in") => savePunch({ employeeId, kind, at: new Date(), place, photo: "cache/x.jpg" });
+const stored = { result: "stored", code: null, distance_m: 5, punch: { at: "2026-12-22T04:00:00Z", state: "ok" } };
+const no = (code: string) => ({ result: "refused", code, distance_m: 900, punch: null });
+const states = () => mockRows.map((r) => r.state);
+
+beforeEach(() => { mockRows = []; mockNotes.clear(); server.mockReset(); (dropPhoto as jest.Mock).mockClear(); });
+
+test("a sent punch is marked and its photo is deleted", async () => {
+  server.mockResolvedValue(stored);
+  expect((await sendNow(await save(), "e1")).state).toBe("sent");
+  expect(states()).toEqual(["sent"]);
+  expect(dropPhoto).toHaveBeenCalledTimes(1);
+});
+test("without network everything stays, photo included, and goes later in order", async () => {
+  server.mockRejectedValue(new ApiError(0, "offline"));
+  expect((await sendNow(await save(), "e1")).state).toBe("waiting");
+  await save("e1", "out");
+  await flush("e1");
+  expect(states()).toEqual(["waiting", "waiting"]);
+  expect(dropPhoto).not.toHaveBeenCalled();
+  server.mockReset().mockResolvedValue(stored);
+  await flush("e1");
+  expect(states()).toEqual(["sent", "sent"]);
+});
+test.each([500, 503, 429, 409, 401])("answer %i keeps the punch", async (status) => {
+  server.mockRejectedValue(new ApiError(status, "x"));
+  await sendNow(await save(), "e1");
+  expect(states()).toEqual(["waiting"]);
+});
+test("a broken punch doesn't hold back the next one, and is given up after five more tries", async () => {
+  await save();
+  await save("e1", "out");
+  server.mockImplementation(async (...a: unknown[]) => { void a; if (server.mock.calls.length % 2 === 1 || states()[1] === "sent") throw new ApiError(422, "invalid_input"); return stored; });
+  await flush("e1");
+  expect(states()).toEqual(["waiting", "sent"]);
+  for (let i = 0; i < 6; i++) await flush("e1");
+  expect(states()).toEqual(["refused", "sent"]);
+});
+test("refused at once: the punch screen tells it. Refused later: the home screen has to", async () => {
+  server.mockResolvedValue(no("outside_site"));
+  expect(await sendNow(await save(), "e1")).toEqual({ state: "refused", code: "outside_site", distance: 900 });
+  expect(states()).toEqual(["seen"]);
+  await save();
+  mockNotes.set("last_punch", JSON.stringify({ at: mockRows[1]!.captured_at }));
+  await flush("e1");
+  expect(states()).toEqual(["seen", "refused"]);
+  expect(mockNotes.has("last_punch")).toBe(false);
+});
+test("two callers share one run, so nothing is sent twice", async () => {
+  server.mockResolvedValue(stored);
+  await save();
+  await Promise.all([flush("e1"), flush("e1"), flush("e1")]);
+  expect(server).toHaveBeenCalledTimes(1);
+});
+test("another person's punches are never sent with this sign-in", async () => {
+  server.mockResolvedValue(stored);
+  await save("e2");
+  await flush("e1");
+  expect(server).not.toHaveBeenCalled();
+});
+test("a full phone: the error is told and no photo is left behind", async () => {
+  (store.add as jest.Mock).mockRejectedValueOnce(new Error("disk full"));
+  await expect(save()).rejects.toThrow("disk full");
+  expect(dropPhoto).toHaveBeenCalledTimes(1);
+  expect(keepPhoto).toHaveBeenCalled();
+});

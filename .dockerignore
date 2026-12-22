@@ -1,0 +1,14 @@
+**/node_modules
+**/.venv
+**/.next
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/__pycache__
+backend/var
+.git
+.local
+docs
+mobile
+e2e
