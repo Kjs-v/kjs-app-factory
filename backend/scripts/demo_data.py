@@ -199,6 +199,14 @@ async def main() -> None:
                 ],
             ]
         )
+        # The past punches came from phones. These are not active: whoever signs in registers the real one
+        phones = {e.id: uuid.uuid4() for e, _, boss in plan if boss}
+        db.add_all(
+            [
+                identity.Device(id=p, employee_id=e, platform="android", active=False)
+                for e, p in phones.items()
+            ]
+        )
         await db.flush()
         rows: list[dict] = []
         for e, at, boss in plan:
@@ -225,9 +233,9 @@ async def main() -> None:
                             "received_at": t,
                             "site_id": sites[at].id,
                             "distance_m": rnd.randint(2, 80),
-                            "source": "supervisor",
-                            "entered_by": boss.id,
-                            "reason": "Demo data",
+                            "phone_time": t,
+                            "source": "phone",
+                            "device_id": phones[e.id],
                         }
                     )
         for i in range(0, len(rows), 2000):

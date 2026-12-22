@@ -520,6 +520,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hints
+         * @description Only for people who see the whole company: some hints are about supervisors.
+         */
+        get: operations["hints_v1_hints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/holidays": {
         parameters: {
             query?: never;
@@ -960,6 +980,7 @@ export interface paths {
         /**
          * Punch
          * @description `data` is a PunchIn as JSON. The selfie travels with it, because the match decides whether the punch is allowed.
+         *     `turned` is a second selfie with the head turned, for sites that ask for it.
          */
         post: operations["punch_v1_punches_post"];
         delete?: never;
@@ -1374,6 +1395,8 @@ export interface components {
             data: string;
             /** Selfie */
             selfie?: string | null;
+            /** Turned */
+            turned?: string | null;
         };
         /** CancelIn */
         CancelIn: {
@@ -1495,6 +1518,11 @@ export interface components {
              * @default
              */
             app_version: string;
+            /**
+             * Install Id
+             * @default
+             */
+            install_id: string;
             /**
              * Model
              * @default
@@ -1699,6 +1727,31 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Hint */
+        Hint: {
+            by?: components["schemas"]["Who"] | null;
+            /** Count */
+            count: number;
+            /** Kind */
+            kind: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** People */
+            people: components["schemas"]["Who"][];
+        };
+        /** Hints */
+        Hints: {
+            /** Items */
+            items: components["schemas"]["Hint"][];
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
         };
         /** HolidayIn */
         HolidayIn: {
@@ -2479,6 +2532,8 @@ export interface components {
             face_policy: string;
             /** Gps Tolerance M */
             gps_tolerance_m: number;
+            /** Head Turn */
+            head_turn: boolean;
             /**
              * Id
              * Format: uuid
@@ -2522,6 +2577,11 @@ export interface components {
              * @default 30
              */
             gps_tolerance_m: number;
+            /**
+             * Head Turn
+             * @default false
+             */
+            head_turn: boolean;
             /** Lat */
             lat: number;
             /** Lng */
@@ -2586,6 +2646,11 @@ export interface components {
              * @default 30
              */
             gps_tolerance_m: number;
+            /**
+             * Head Turn
+             * @default false
+             */
+            head_turn: boolean;
             /**
              * Id
              * Format: uuid
@@ -2782,6 +2847,18 @@ export interface components {
             device?: components["schemas"]["DeviceIn"] | null;
             /** Employee Code */
             employee_code: string;
+        };
+        /** Who */
+        Who: {
+            /** Employee Code */
+            employee_code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
     };
     responses: never;
@@ -3806,6 +3883,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hints_v1_hints_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hints"];
+                };
             };
             /** @description Validation Error */
             422: {

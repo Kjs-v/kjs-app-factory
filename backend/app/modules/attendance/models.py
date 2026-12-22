@@ -58,6 +58,7 @@ class Punch(Base):
         ForeignKeyConstraint(["correction_id", "employee_id"], ["corrections.id", "corrections.employee_id"]),
         UniqueConstraint("correction_id", "kind"),
         Index("ix_punches_person_day", "employee_id", "work_day"),
+        Index("ix_punches_day", "work_day"),
         Index("ix_punches_review", "trusted_time", postgresql_where=text("needs_review")),
     )
     id: Mapped[Id]

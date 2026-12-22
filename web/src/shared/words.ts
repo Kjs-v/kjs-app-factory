@@ -32,7 +32,7 @@ export const FLAG: Record<string, string> = {
   no_selfie: "No selfie", selfie_needed: "No selfie", bad_photo: "Unreadable photo", face_mismatch: "Face doesn't match", face_no_face: "No face in the selfie", face_too_small: "Face too small in the selfie",
   face_many_faces: "More than one face", face_not_enrolled: "No face photo on file", face_unapproved: "Face photo not approved yet", face_unavailable: "Face check was not working", photo_lost: "Selfie could not be saved",
   clock_wrong: "Phone clock is wrong", clock_changed: "Phone clock was changed", offline: "Made without network", very_late: "Sent more than 7 days later",
-  locked_month: "Month was locked", inside: "In now", by_supervisor: "Punched by supervisor", corrected: "Corrected", worked_on_holiday: "Worked on a holiday",
+  turn_needed: "Second selfie missing or unclear", not_turned: "Head was not turned", locked_month: "Month was locked", inside: "In now", by_supervisor: "Punched by supervisor", corrected: "Corrected", worked_on_holiday: "Worked on a holiday",
   worked_on_weekly_off: "Worked on a weekly off", punch_rejected: "Punch rejected",
   unpaid_leave: "Unpaid", punched_on_leave: "Came to work on a leave day",
 };

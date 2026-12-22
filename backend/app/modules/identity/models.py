@@ -13,12 +13,14 @@ class Device(Base):
     __table_args__ = (
         UniqueConstraint("id", "employee_id"),
         Index("uq_devices_one_active", "employee_id", unique=True, postgresql_where=text("active")),
+        Index("ix_devices_install", "install_id", postgresql_where=text("install_id <> ''")),
     )
     id: Mapped[Id]
     employee_id: Mapped[uuid.UUID] = ref("employees")
     platform: Mapped[Str]
     model: Mapped[Str] = mapped_column(server_default="")
     app_version: Mapped[Str] = mapped_column(server_default="")
+    install_id: Mapped[Str] = mapped_column(server_default="")
     push_token: Mapped[Str | None]
     active: Mapped[bool] = mapped_column(server_default=text("true"))
     created_at: Mapped[Created]

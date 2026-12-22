@@ -15,6 +15,7 @@ class DeviceIn(BaseModel):
     platform: Literal["android", "ios"]
     model: Annotated[str, StringConstraints(max_length=80)] = ""
     app_version: Annotated[str, StringConstraints(max_length=20)] = ""
+    install_id: Annotated[str, StringConstraints(max_length=64)] = ""  # made by the app when it is installed
 
 
 class VerifyIn(BaseModel):
@@ -50,6 +51,7 @@ class SiteBrief(BaseModel):
     max_accuracy_m: int
     outside_policy: str
     face_policy: str
+    head_turn: bool
 
 
 class ShiftBrief(BaseModel):

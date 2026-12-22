@@ -37,3 +37,4 @@ export type LeaveRequest = S["LeaveOut"];
 export type LeaveBalance = S["Balance"];
 export type LeaveEntry = S["Entry"];
 export type LeavePreview = S["Preview"];
+export type Hints = S["Hints"];

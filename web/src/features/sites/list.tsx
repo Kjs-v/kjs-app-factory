@@ -17,7 +17,7 @@ export function Sites() {
             {sites.map((s) => (
               <tr key={s.id}>
                 <td><Link href={`/sites/${s.id}`} className="font-medium hover:underline">{s.name}</Link><div className="text-sm text-soft">{s.code}{s.address && `, ${s.address}`}</div></td>
-                <td>{s.radius_m} m</td><td>{s.outside_policy === "block" ? "Refused" : "Accepted, then checked"}</td><td>{FACE[s.face_policy ?? "block"]}</td><td>{s.people}</td>
+                <td>{s.radius_m} m</td><td>{s.outside_policy === "block" ? "Refused" : "Accepted, then checked"}</td><td>{FACE[s.face_policy ?? "block"]}{s.head_turn && (s.face_policy === "block" || s.face_policy === "review") && ", head turned"}</td><td>{s.people}</td>
                 <td>{!s.active && <Tag>Closed</Tag>}</td>
               </tr>
             ))}

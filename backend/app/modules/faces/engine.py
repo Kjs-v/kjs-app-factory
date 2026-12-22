@@ -23,6 +23,9 @@ SIDE = 640
 MIN_FACE = 70  # pixels, in a picture whose long side is 640
 CROWD = 0.35  # a second face this large (area) compared with the first: whose punch is it?
 TIMEOUT = 15
+SAME_TURNED = 0.30  # likeness of the two selfies of one punch. Lower than for the face photo: one is turned
+TURN = 0.20
+NARROW = 0.9
 
 cv2.setNumThreads(1)
 _local = threading.local()
@@ -34,6 +37,29 @@ class Reading:
     problem: str | None  # no_face, many_faces, too_small, blurred, turned, unavailable, bad_image
     jpeg: bytes = b""
     vector: bytes = b""
+    shape: tuple[float, float] | None = None  # see _shape
+
+
+def _shape(face: np.ndarray) -> tuple[float, float] | None:
+    """Where the nose is, measured with the eyes and the mouth as the ruler, and how wide the face looks.
+    Tilting a flat print moves all points together, so the nose stays at the same place on this ruler.
+    A real nose stands out: when the head turns, it moves."""
+    right_eye, left_eye, nose, mouth_a, mouth_b = (
+        face[4 + 2 * i : 6 + 2 * i].astype(float) for i in range(5)
+    )
+    middle, across = (right_eye + left_eye) / 2, left_eye - right_eye
+    down = (mouth_a + mouth_b) / 2 - middle
+    ruler = np.stack([across, down], axis=1)
+    if abs(np.linalg.det(ruler)) < 1:
+        return None
+    return float(np.linalg.solve(ruler, nose - middle)[0]), float(
+        np.linalg.norm(across) / np.linalg.norm(down)
+    )
+
+
+def head_turned(front: tuple[float, float], turned: tuple[float, float]) -> bool:
+    moved, width = abs(turned[0] - front[0]), turned[1] / front[1]
+    return moved >= TURN and width > 1 - NARROW * moved
 
 
 def ready() -> bool:
@@ -97,7 +123,7 @@ def _read(data: bytes, match: bool, strict: bool) -> Reading:
         if left_eye <= right_eye or not 0.2 < (nose - right_eye) / (left_eye - right_eye) < 0.8:
             return Reading("turned", jpeg)
     vector = recogniser.feature(crop).flatten().astype(np.float32)
-    return Reading(None, jpeg, (vector / np.linalg.norm(vector)).tobytes())
+    return Reading(None, jpeg, (vector / np.linalg.norm(vector)).tobytes(), _shape(face))
 
 
 async def read(data: bytes, *, match: bool, strict: bool = False) -> Reading:

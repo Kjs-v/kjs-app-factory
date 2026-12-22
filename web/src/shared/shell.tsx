@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { Building2, CalendarClock, ClipboardCheck, FileSpreadsheet, Lock, LogOut, Menu, Palmtree, ScrollText, Settings, ShieldCheck, Sun, Users } from "lucide-react";
+import { Building2, CalendarClock, ClipboardCheck, FileSpreadsheet, Lock, LogOut, Menu, Palmtree, ScanSearch, ScrollText, Settings, ShieldCheck, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/months", text: "Month lock", icon: Lock, need: ["months.lock"] },
   { href: "/roles", text: "Roles", icon: ShieldCheck, need: ["roles.manage"] },
   { href: "/settings", text: "Settings", icon: Settings, need: ["settings.manage"] },
+  { href: "/hints", text: "Look closer", icon: ScanSearch, need: ["audit.view"] },
   { href: "/audit", text: "Audit log", icon: ScrollText, need: ["audit.view"] },
 ];
 

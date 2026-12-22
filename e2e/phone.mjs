@@ -53,14 +53,16 @@ const SAY = {
 async function phone(id, { size = { width: 390, height: 844 }, place, language = "English", scale = 1 }) {
   const context = await browser.newContext({ viewport: size, permissions: ["geolocation", "camera"], geolocation: { latitude: place.lat, longitude: place.lng, accuracy: 12 }, hasTouch: true, isMobile: true, timezoneId: "America/New_York", locale: "en-IN" });
   await context.addInitScript(({ faces, scale }) => {
+    const CLOSE = { a1: [131, 45, 166, 222], a2: [186, 46, 266, 355] };
     window.__face = "a1";
     const canvas = document.createElement("canvas");
     canvas.width = 720; canvas.height = 960;
     const pictures = Object.fromEntries(Object.entries(faces).map(([k, v]) => { const i = new Image(); i.src = v; return [k, i]; }));
     const draw = () => {
-      const i = pictures[window.__face], g = canvas.getContext("2d");
+      const [name, close] = window.__face.split(" "), i = pictures[name], g = canvas.getContext("2d");
       g.fillStyle = "#777"; g.fillRect(0, 0, 720, 960);
-      if (i?.width) { const s = Math.max(720 / i.width, 960 / i.height); g.drawImage(i, (720 - i.width * s) / 2, (960 - i.height * s) / 2, i.width * s, i.height * s); }
+      if (close) g.drawImage(i, ...CLOSE[name], 0, 0, 720, 960); // the face fills the oval, like a real selfie
+      else if (i?.width) { const s = Math.max(720 / i.width, 960 / i.height); g.drawImage(i, (720 - i.width * s) / 2, (960 - i.height * s) / 2, i.width * s, i.height * s); }
     };
     setInterval(draw, 100);
     navigator.mediaDevices.getUserMedia = async () => { draw(); return canvas.captureStream(10); };
@@ -92,6 +94,41 @@ const network = (page, on) => (on ? page.context().unroute(`${API}/**`) : page.c
 async function punch(page, kind) {
   await press(page, kind);
   await press(page, "Take the selfie");
+}
+
+/** A site that asks for a second selfie with the head turned. */
+async function headTurn() {
+  const { access_token: t } = await api("/auth/verify", { employee_code: "HR1", code: "000000" });
+  const code = `H${Date.now() % 1_000_000}`;
+  const shift = (await api("/shifts", null, t)).find((s) => s.name === "General");
+  await api("/sites", { code, name: `Head turn ${code}`, lat: 26.7, lng: 80.9, radius_m: 100, head_turn: true }, t);
+  const site = (await api("/sites", null, t)).find((s) => s.code === code);
+  await api("/employees", { employee_code: `${code}E`, name: `Turning ${code}`, joined_on: "2026-12-01", site_id: site.id, shift_id: shift.id, supervisor_id: null, department: "Quality", job_title: "Operator" }, t);
+  const page = await phone(`${code}E`, { place: site, size: { width: 320, height: 568 } });
+  await page.goto(`${APP}/face`);
+  await page.getByRole("checkbox").click();
+  await press(page, "Take the photo");
+  await page.waitForTimeout(700);
+  await press(page, "Take the selfie");
+  await page.getByText("Sent. Your supervisor will approve it.").waitFor();
+  await page.goto(APP); // opened by its address, so there is no screen to go back to
+  await face(page, "a1 close");
+  await press(page, "Punch in");
+  await press(page, "Take the selfie");
+  await page.getByText("Now turn your head a little to one side").waitFor();
+  await shot(page, "turn");
+  await press(page, "Take the second photo");
+  await page.getByText("Turn your head a little more in the second photo").waitFor();
+  check(true, "the same picture twice is refused where the head must turn");
+  await press(page, "Try again");
+  await press(page, "Take the selfie");
+  await page.getByText("Now turn your head a little to one side").waitFor();
+  await face(page, "a2 close");
+  await page.waitForTimeout(500);
+  await press(page, "Take the second photo");
+  await page.getByText(/Punched in at/).waitFor();
+  check(true, "a turned head punches in");
+  await page.context().close();
 }
 
 async function worker(code, site) {
@@ -301,6 +338,7 @@ try {
   await press(page, "Sign out");
   await page.getByLabel("Employee ID").waitFor();
   check(true, "signed out");
+  await headTurn();
 } catch (e) {
   check(false, "stopped", String(e).slice(0, 700));
   let i = 0;

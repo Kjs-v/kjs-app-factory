@@ -1,5 +1,5 @@
 import { ApiError, call } from "@/core/api";
-import { dropPhoto, keepPhoto } from "@/core/files";
+import { attach, dropPhoto, keepPhoto } from "@/core/files";
 import { store } from "@/core/store";
 import type { PunchRow } from "@/core/store.types";
 import { flush, savePunch, sendNow } from "@/features/punch/queue";
@@ -20,7 +20,7 @@ jest.mock("@/core/store", () => {
     refused: async (e: string) => mockRows.filter((r) => r.employee_id === e && r.state === "refused"),
     mark: async (id: string, state: string, code: string | null) => change(id, { state, code }),
     tried: async (id: string) => change(id, { tries: (mockRows.find((r) => r.id === id)?.tries ?? 0) + 1 }),
-    photoGone: async (id: string) => change(id, { photo: null }),
+    photoGone: async (id: string) => change(id, { photo: null, turned: null }),
     get: async (k: string) => mockNotes.get(k) ?? null, set: async (k: string, v: string | null) => { if (v === null) mockNotes.delete(k); else mockNotes.set(k, v); },
   } };
 });
@@ -38,6 +38,14 @@ test("a sent punch is marked and its photo is deleted", async () => {
   expect((await sendNow(await save(), "e1")).state).toBe("sent");
   expect(states()).toEqual(["sent"]);
   expect(dropPhoto).toHaveBeenCalledTimes(1);
+});
+test("both photos of a punch are kept, sent and deleted together", async () => {
+  server.mockImplementation(async (...a: unknown[]) => { await (a[2] as () => Promise<FormData>)(); return stored; });
+  const id = await savePunch({ employeeId: "e1", kind: "in", at: new Date(), place, photo: "cache/x.jpg", turned: "cache/y.jpg" });
+  expect(keepPhoto).toHaveBeenLastCalledWith("cache/y.jpg", `${id}-turned`);
+  await sendNow(id, "e1");
+  expect((attach as jest.Mock).mock.calls.slice(-2).map((c) => c[1])).toEqual(["selfie", "turned"]);
+  expect((dropPhoto as jest.Mock).mock.calls.map((c) => c[0])).toEqual([`${id}.jpg`, `${id}-turned.jpg`]);
 });
 test("without network everything stays, photo included, and goes later in order", async () => {
   server.mockRejectedValue(new ApiError(0, "offline"));

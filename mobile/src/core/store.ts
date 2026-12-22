@@ -10,6 +10,7 @@ const STEPS = [
      photo TEXT, state TEXT NOT NULL, code TEXT, tries INTEGER NOT NULL DEFAULT 0, sent_at TEXT);
    CREATE INDEX ix_punches_state ON punches (employee_id, state, captured_at);
    CREATE TABLE notes (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);`,
+  "ALTER TABLE punches ADD COLUMN turned TEXT;",
 ];
 
 async function open(): Promise<SQLite.SQLiteDatabase> {
@@ -27,8 +28,8 @@ const db = () => (opened ??= open().catch((e) => { opened = null; throw e; }));
 
 export const store: Store = {
   async add(p) {
-    await (await db()).runAsync("INSERT INTO punches (id, employee_id, kind, captured_at, body, photo, state) VALUES (?, ?, ?, ?, ?, ?, 'waiting')",
-      [p.id, p.employee_id, p.kind, p.captured_at, p.body, p.photo]);
+    await (await db()).runAsync("INSERT INTO punches (id, employee_id, kind, captured_at, body, photo, turned, state) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting')",
+      [p.id, p.employee_id, p.kind, p.captured_at, p.body, p.photo, p.turned]);
   },
   async waiting(employeeId) {
     return (await db()).getAllAsync<PunchRow>("SELECT * FROM punches WHERE employee_id = ? AND state = 'waiting' ORDER BY captured_at LIMIT 200", [employeeId]);
@@ -47,7 +48,7 @@ export const store: Store = {
     await (await db()).runAsync("UPDATE punches SET tries = tries + 1 WHERE id = ?", [id]);
   },
   async photoGone(id) {
-    await (await db()).runAsync("UPDATE punches SET photo = NULL WHERE id = ?", [id]);
+    await (await db()).runAsync("UPDATE punches SET photo = NULL, turned = NULL WHERE id = ?", [id]);
   },
   async tidy(before) {
     // Answered punches stay 30 days, so they can be sent again if the server ever has to be restored

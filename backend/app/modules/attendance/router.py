@@ -40,16 +40,21 @@ Search = Annotated[str, Query(max_length=60)]
 States = Annotated[
     str,
     Query(
-        pattern="^(not_in|inside|working|present|half_day|absent|holiday|weekly_off|punch_missing|needs_review)?$"
+        pattern="^(not_in|inside|working|present|half_day|absent|holiday|weekly_off|on_leave|half_leave|punch_missing|needs_review)?$"
     ),
 ]
 
 
 @router.post("/punches")
 async def punch(
-    data: Annotated[str, Form(max_length=2000)], me: Anyone, db: Db, selfie: UploadFile | None = None
+    data: Annotated[str, Form(max_length=2000)],
+    me: Anyone,
+    db: Db,
+    selfie: UploadFile | None = None,
+    turned: UploadFile | None = None,
 ) -> PunchAnswer:
-    """`data` is a PunchIn as JSON. The selfie travels with it, because the match decides whether the punch is allowed."""
+    """`data` is a PunchIn as JSON. The selfie travels with it, because the match decides whether the punch is allowed.
+    `turned` is a second selfie with the head turned, for sites that ask for it."""
     try:
         body = PunchIn.model_validate_json(data)
     except ValidationError as e:
@@ -59,7 +64,8 @@ async def punch(
             [{"field": str(x["loc"][0]) if x["loc"] else "data", "problem": x["msg"]} for x in e.errors()],
         ) from None
     await limits.hit("punch", str(me.id), 200, 600)
-    return await punching.submit(db, me, body, await read_photo(selfie) if selfie else None)
+    photos = [await read_photo(p) if p else None for p in (selfie, turned)]
+    return await punching.submit(db, me, body, *photos)
 
 
 @router.post("/punches/assisted")

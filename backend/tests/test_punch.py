@@ -264,6 +264,68 @@ async def test_broken_face_engine_never_stops_the_company(world, models, monkeyp
     )
 
 
+def tilted_print(name: str) -> bytes:
+    """A flat photo held at a slant in front of the camera."""
+    import cv2
+    import numpy as np
+
+    img = cv2.imdecode(np.frombuffer(photo(name), np.uint8), 1)
+    h, w = img.shape[:2]
+    corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+    slant = np.float32([[w * 0.12, h * 0.10], [w * 0.88, 0], [w * 0.88, h], [w * 0.12, h * 0.90]])
+    out = cv2.warpPerspective(
+        img, cv2.getPerspectiveTransform(corners, slant), (w, h), borderValue=(127,) * 3
+    )
+    return cv2.imencode(".jpg", out)[1].tobytes()
+
+
+async def test_head_turn(world, models, _clean):
+    await set_site(world.site.id, face_policy="block", head_turn=True)
+    await enrol(world.worker)
+    await approve(world)
+    punch, front = world.worker.punch, photo("a1")
+    before = len(list(_clean.folder.rglob("*.jpg")))
+    assert (await punch(selfie=front))["code"] == "turn_needed"  # an old app
+    assert (await punch(selfie=front, turned=b"broken"))["code"] == "turn_needed"
+    assert (await punch(selfie=front, turned=front))["code"] == "not_turned"
+    assert (await punch(selfie=front, turned=tilted_print("a1")))["code"] == "not_turned"
+    assert (await punch(selfie=front, turned=photo("b1")))["code"] == "face_mismatch"
+    assert (await punch(selfie=photo("b1"), turned=photo("a2")))["code"] == "face_mismatch"
+    good = await punch(selfie=front, turned=photo("a2"))
+    assert good["result"] == "stored" and good["punch"]["state"] == "ok"
+    assert len(list(_clean.folder.rglob("*.jpg"))) == before + 1  # the second photo is never kept
+
+
+async def test_head_turn_offline_or_review_is_kept_and_marked(world, models):
+    await set_site(world.site.id, face_policy="block", head_turn=True)
+    await enrol(world.worker)
+    await approve(world)
+    at = clock.now() - timedelta(hours=1)
+    late = await world.worker.punch(at=at, selfie=photo("a1"), turned=photo("a1"))
+    assert late["result"] == "stored" and "not_turned" in late["punch"]["flags"]
+    assert late["punch"]["state"] == "waiting"
+    await set_site(world.site.id, face_policy="review")
+    live = await world.worker.punch("out", selfie=photo("a1"))
+    assert live["result"] == "stored" and "turn_needed" in live["punch"]["flags"]
+    await set_site(world.site.id, face_policy="photo")  # nothing is compared, so nothing to turn
+    assert "turn_needed" not in (await world.worker.punch("out", selfie=photo("a1")))["punch"]["flags"]
+
+
+async def test_head_turn_never_blocks_when_the_check_breaks(world, models, monkeypatch):
+    await set_site(world.site.id, face_policy="block", head_turn=True)
+    await enrol(world.worker)
+    await approve(world)
+    real, calls = faces_engine.read, []
+
+    async def second_fails(*a, **kw):
+        calls.append(1)
+        return faces_engine.Reading("unavailable") if len(calls) == 2 else await real(*a, **kw)
+
+    monkeypatch.setattr(faces_engine, "read", second_fails)
+    r = await world.worker.punch(selfie=photo("a1"), turned=photo("a2"))
+    assert r["result"] == "stored" and "face_unavailable" in r["punch"]["flags"]
+
+
 async def test_withdraw_consent_deletes_template_and_photo(world, models, db, _clean):
     await enrol(world.worker)
     assert list(_clean.folder.rglob("*.jpg"))

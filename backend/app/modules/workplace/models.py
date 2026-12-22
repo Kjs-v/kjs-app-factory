@@ -20,6 +20,7 @@ class Site(Base):
     radius_m: Mapped[int] = mapped_column(Integer, server_default="150")
     outside_policy: Mapped[Str] = mapped_column(server_default="block")
     face_policy: Mapped[Str] = mapped_column(server_default="block")
+    head_turn: Mapped[bool] = mapped_column(server_default="false")
     gps_tolerance_m: Mapped[int] = mapped_column(Integer, server_default="30")
     max_accuracy_m: Mapped[int] = mapped_column(Integer, server_default="100")
     active: Mapped[bool] = mapped_column(server_default=text("true"))

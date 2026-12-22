@@ -58,6 +58,7 @@ function Form({ first, id }: { first: Partial<SiteIn>; id: string | null }) {
           <Select label="Selfie" value={v.face_policy} onChange={(e) => set({ face_policy: e.target.value as SiteIn["face_policy"] })} help="The selfie is compared with the face photo that was approved for the person.">
             <option value="block">The face must match, or the punch is refused</option><option value="review">Compare; a supervisor checks if it is different</option><option value="photo">Take a selfie, but don&apos;t compare it</option><option value="off">No selfie</option>
           </Select>
+          {(v.face_policy === "block" || v.face_policy === "review") && <Check label={<>Ask for a second selfie with the head turned<span className="block text-sm text-soft">Stops people who hold up a printed photo. A punch takes about 3 seconds longer.</span></>} checked={v.head_turn ?? false} onChange={(e) => set({ head_turn: e.target.checked })} />}
           <details><summary className="min-h-9 cursor-pointer font-medium text-brand">GPS details</summary><div className="mt-3 grid gap-4 sm:grid-cols-2">
             <Input label="Forgive at the edge (metres)" type="number" min={0} max={100} value={v.gps_tolerance_m} onChange={(e) => set({ gps_tolerance_m: Number(e.target.value) })} help="GPS is rarely exact. 30 is a good value." />
             <Input label="Worst GPS accuracy (metres)" type="number" min={20} max={500} value={v.max_accuracy_m} onChange={(e) => set({ max_accuracy_m: Number(e.target.value) })} help="A weaker reading is not trusted." />

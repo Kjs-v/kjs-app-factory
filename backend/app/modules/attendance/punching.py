@@ -47,6 +47,8 @@ MESSAGES = {
     "face_no_face": "We couldn't see your face. Look at the camera in good light.",
     "face_too_small": "Hold the phone closer to your face and try again.",
     "face_many_faces": "There is more than one face in the selfie. Only you should be in it.",
+    "turn_needed": "Take a second selfie with your head turned to one side.",
+    "not_turned": "Turn your head a little more to one side and try again.",
     "bad_photo": "This photo can't be read. Please take it again.",
     "id_reused": "This punch was already sent with other details.",
 }
@@ -63,6 +65,8 @@ REVIEW = {
     "face_too_small",
     "face_many_faces",
     "face_not_enrolled",
+    "turn_needed",
+    "not_turned",
     "face_unapproved",
     "face_unavailable",
     "clock_wrong",
@@ -166,7 +170,9 @@ def _place(case: Case, data: PunchIn) -> None:
         case.problem(problem, block)
 
 
-async def _face(db: AsyncSession, me: Me, case: Case, selfie: bytes | None, threshold: float) -> None:
+async def _face(
+    db: AsyncSession, me: Me, case: Case, selfie: bytes | None, turned: bytes | None, threshold: float
+) -> None:
     policy = case.site.face_policy if case.site else "off"
     if policy == "off" or case.refused:
         return
@@ -195,9 +201,25 @@ async def _face(db: AsyncSession, me: Me, case: Case, selfie: bytes | None, thre
         case.problem("face_not_enrolled" if result == "not_enrolled" else f"face_{result}", block)
     elif not case.face.approved:
         case.flags.add("face_unapproved")
+    if result == "match" and case.site and case.site.head_turn:
+        await _turn(case, reading, turned, block)
 
 
-async def submit(db: AsyncSession, me: Me, data: PunchIn, selfie: bytes | None) -> PunchAnswer:
+async def _turn(case: Case, front: engine.Reading, turned: bytes | None, block: bool) -> None:
+    """The second selfie is only looked at. It is never stored."""
+    if not turned:
+        case.problem("turn_needed", block)
+        return
+    problem = faces.compare_turned(front, await engine.read(turned, match=True))
+    if problem == "face_unavailable":
+        case.flags.add(problem)
+    elif problem:
+        case.problem(problem, block)
+
+
+async def submit(
+    db: AsyncSession, me: Me, data: PunchIn, selfie: bytes | None, turned: bytes | None = None
+) -> PunchAnswer:
     if me.device_id is None:
         raise AppError(403, "phone_only", "Punch from your registered phone.")
     if data.employee_id not in (None, me.id):
@@ -213,7 +235,7 @@ async def submit(db: AsyncSession, me: Me, data: PunchIn, selfie: bytes | None) 
     work = await employees.work_on(db, me.id, day)
     case = Case(live=live, at=at, site=work.site if work else None, flags=flags)
     _place(case, data)
-    await _face(db, me, case, selfie, rules["face.match_threshold"])
+    await _face(db, me, case, selfie, turned, rules["face.match_threshold"])
     accuracy = None if data.accuracy_m is None else round(data.accuracy_m)
     if case.refused:
         db.add(

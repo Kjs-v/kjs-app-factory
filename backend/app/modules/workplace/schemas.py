@@ -22,6 +22,7 @@ class SiteIn(BaseModel):
     radius_m: Annotated[int, Field(ge=20, le=5000)] = 150
     outside_policy: Literal["block", "review"] = "block"
     face_policy: Literal["off", "photo", "review", "block"] = "block"
+    head_turn: bool = False  # a second selfie with the head turned, against printed photos
     gps_tolerance_m: Annotated[int, Field(ge=0, le=100)] = 30
     max_accuracy_m: Annotated[int, Field(ge=20, le=500)] = 100
     active: bool = True

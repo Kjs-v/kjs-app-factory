@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
 import { addNetworkStateListener } from "expo-network";
@@ -14,6 +15,15 @@ import { flush, onQueueChange, tidy, waitingCount } from "@/features/punch/queue
 type State = { step: "loading" | "out" | "in"; me: Me | null; offline: boolean; waiting: number; problem: unknown };
 type Session = State & { signIn: (id: string, code: string) => Promise<void>; signOut: () => Promise<void>; refresh: () => Promise<void>; send: () => Promise<void> };
 const Context = createContext<Session | null>(null);
+/** Stays the same on this phone until the app is removed, whoever signs in. */
+async function installId(): Promise<string> {
+  const old = await store.get("install");
+  if (old) return old;
+  const id = randomUUID();
+  await store.set("install", id);
+  return id;
+}
+
 export function useSession(): Session {
   const v = useContext(Context);
   if (!v) throw new Error("outside the session");
@@ -107,7 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Session>(() => ({
     ...state, refresh, send,
     signIn: async (employee_code, code) => {
-      const device = { platform: Platform.OS === "ios" ? "ios" : "android", model: `${Device.manufacturer ?? ""} ${Device.modelName ?? ""}`.trim().slice(0, 80), app_version: version };
+      const device = { platform: Platform.OS === "ios" ? "ios" : "android", model: `${Device.manufacturer ?? ""} ${Device.modelName ?? ""}`.trim().slice(0, 80), app_version: version, install_id: await installId() };
       await setTokens(await call<Tokens>("POST", "/auth/verify", { employee_code, code, device }));
       client.clear();
       const me = await call<Me>("GET", "/me");

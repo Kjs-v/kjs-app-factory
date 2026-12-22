@@ -133,6 +133,17 @@ def compare(reading: engine.Reading, known: list[tuple[bytes, bool]], threshold:
     return Match("match" if score >= threshold else "mismatch", round(score, 4), approved)
 
 
+def compare_turned(front: engine.Reading, turned: engine.Reading) -> str | None:
+    """Is the second selfie the same living head, turned? Empty = yes. See docs/FACE-CHECK.md."""
+    if turned.problem == "unavailable" or front.shape is None:
+        return "face_unavailable"
+    if turned.problem or turned.shape is None:
+        return "turn_needed"
+    if engine.likeness(front.vector, turned.vector) < engine.SAME_TURNED:
+        return "face_mismatch"
+    return None if engine.head_turned(front.shape, turned.shape) else "not_turned"
+
+
 async def waiting(db: AsyncSession, me: Me, cursor: str | None, limit: int) -> Page[FaceOut]:
     q = (
         select(FaceEnrolment, Employee)

@@ -146,6 +146,7 @@ class Person:
         lng: float | None = SITE[1],
         accuracy: float | None = 10,
         selfie: bytes | None = None,
+        turned: bytes | None = None,
         id_: uuid.UUID | None = None,
         **more,
     ) -> dict:
@@ -162,7 +163,8 @@ class Person:
             "accuracy_m": accuracy,
             **more,
         }
-        files = {"selfie": ("s.jpg", selfie, "image/jpeg")} if selfie else None
+        photos = {"selfie": selfie, "turned": turned}
+        files = {k: (f"{k}.jpg", v, "image/jpeg") for k, v in photos.items() if v} or None
         r = await self.post("/punches", data={"data": json.dumps(data)}, files=files)
         assert r.status_code == 200, r.text
         return r.json()

@@ -20,6 +20,7 @@ from app.modules.identity.router import router as identity
 from app.modules.leave.router import router as leave
 from app.modules.notify.router import router as notify
 from app.modules.reports.router import router as reports
+from app.modules.watch.router import router as watch
 from app.modules.workplace.router import router as workplace
 
 logging.setup()
@@ -42,7 +43,19 @@ if settings.cors_origins:
     )
 
 v1 = APIRouter(prefix="/v1")
-for router in (identity, company, employees, workplace, attendance, leave, faces, reports, notify, audit):
+for router in (
+    identity,
+    company,
+    employees,
+    workplace,
+    attendance,
+    leave,
+    faces,
+    reports,
+    notify,
+    audit,
+    watch,
+):
     v1.include_router(router)
 app.include_router(v1)
 

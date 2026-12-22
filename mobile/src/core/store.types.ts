@@ -1,9 +1,9 @@
 export type PunchState = "waiting" | "sent" | "refused" | "seen"; // refused = the person does not know yet
 export type PunchRow = {
-  id: string; employee_id: string; kind: "in" | "out"; captured_at: string; body: string; photo: string | null;
+  id: string; employee_id: string; kind: "in" | "out"; captured_at: string; body: string; photo: string | null; turned: string | null;
   state: PunchState; code: string | null; tries: number; sent_at: string | null;
 };
-export type NewPunch = Pick<PunchRow, "id" | "employee_id" | "kind" | "captured_at" | "body" | "photo">;
+export type NewPunch = Pick<PunchRow, "id" | "employee_id" | "kind" | "captured_at" | "body" | "photo" | "turned">;
 export interface Store {
   add(p: NewPunch): Promise<void>;
   waiting(employeeId: string): Promise<PunchRow[]>;

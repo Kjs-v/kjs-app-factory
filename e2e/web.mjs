@@ -24,7 +24,7 @@ async function signIn(id, size = { width: 1280, height: 860 }) {
   return page;
 }
 
-const PAGES = ["/", "/approvals", "/employees", "/employees/new", "/employees/import", "/leave", "/leave?tab=types", "/approvals?tab=leave", "/sites", "/sites/new", "/shifts", "/reports", "/months", "/roles", "/settings", "/audit"];
+const PAGES = ["/", "/approvals", "/employees", "/employees/new", "/employees/import", "/leave", "/leave?tab=types", "/approvals?tab=leave", "/sites", "/sites/new", "/shifts", "/reports", "/months", "/roles", "/settings", "/hints", "/audit"];
 async function tour(name, size) {
   const page = await signIn("ADMIN1", size);
   for (const path of PAGES) {
@@ -48,11 +48,13 @@ async function jobs() {
   await page.getByLabel("Short code").fill(code);
   await page.getByLabel("Latitude, longitude").fill("26.9, 80.95");
   await page.getByLabel("Exact radius").fill("250");
+  await page.getByLabel("Ask for a second selfie").check();
   await page.getByRole("button", { name: "Add site" }).click();
   await page.waitForURL("**/sites");
   await page.getByRole("link", { name: `Test site ${code}` }).click();
   await page.getByLabel("Exact radius").waitFor();
   check((await page.getByLabel("Exact radius").inputValue()) === "250", "site saved with its radius");
+  check(await page.getByLabel("Ask for a second selfie").isChecked(), "and with the head-turn check");
   await page.locator(".leaflet-interactive, .leaflet-overlay-pane path").first().waitFor({ state: "attached" });
   const before = await page.getByLabel("Latitude, longitude").inputValue();
   await page.getByRole("application").click({ position: { x: 90, y: 90 } });

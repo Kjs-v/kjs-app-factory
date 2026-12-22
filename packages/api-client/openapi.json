@@ -347,6 +347,19 @@
        }
       ],
       "title": "Selfie"
+     },
+     "turned": {
+      "anyOf": [
+       {
+        "contentMediaType": "application/octet-stream",
+        "format": "binary",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Turned"
      }
     },
     "required": [
@@ -670,6 +683,12 @@
       "default": "",
       "maxLength": 20,
       "title": "App Version",
+      "type": "string"
+     },
+     "install_id": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Install Id",
       "type": "string"
      },
      "model": {
@@ -1213,6 +1232,70 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "Hint": {
+    "properties": {
+     "by": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Who"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "last": {
+      "format": "date",
+      "title": "Last",
+      "type": "string"
+     },
+     "people": {
+      "items": {
+       "$ref": "#/components/schemas/Who"
+      },
+      "title": "People",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind",
+     "people",
+     "count",
+     "last"
+    ],
+    "title": "Hint",
+    "type": "object"
+   },
+   "Hints": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Hint"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "since": {
+      "format": "date",
+      "title": "Since",
+      "type": "string"
+     }
+    },
+    "required": [
+     "since",
+     "items"
+    ],
+    "title": "Hints",
     "type": "object"
    },
    "HolidayIn": {
@@ -3184,6 +3267,10 @@
       "title": "Gps Tolerance M",
       "type": "integer"
      },
+     "head_turn": {
+      "title": "Head Turn",
+      "type": "boolean"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -3224,7 +3311,8 @@
      "gps_tolerance_m",
      "max_accuracy_m",
      "outside_policy",
-     "face_policy"
+     "face_policy",
+     "head_turn"
     ],
     "title": "SiteBrief",
     "type": "object"
@@ -3266,6 +3354,11 @@
       "minimum": 0.0,
       "title": "Gps Tolerance M",
       "type": "integer"
+     },
+     "head_turn": {
+      "default": false,
+      "title": "Head Turn",
+      "type": "boolean"
      },
      "lat": {
       "maximum": 90.0,
@@ -3396,6 +3489,11 @@
       "minimum": 0.0,
       "title": "Gps Tolerance M",
       "type": "integer"
+     },
+     "head_turn": {
+      "default": false,
+      "title": "Head Turn",
+      "type": "boolean"
      },
      "id": {
       "format": "uuid",
@@ -3844,6 +3942,30 @@
     ],
     "title": "VerifyIn",
     "type": "object"
+   },
+   "Who": {
+    "properties": {
+     "employee_code": {
+      "title": "Employee Code",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "employee_code",
+     "name"
+    ],
+    "title": "Who",
+    "type": "object"
    }
   }
  },
@@ -4048,7 +4170,7 @@
       "required": false,
       "schema": {
        "default": "",
-       "pattern": "^(not_in|inside|working|present|half_day|absent|holiday|weekly_off|punch_missing|needs_review)?$",
+       "pattern": "^(not_in|inside|working|present|half_day|absent|holiday|weekly_off|on_leave|half_leave|punch_missing|needs_review)?$",
        "title": "Status",
        "type": "string"
       }
@@ -5491,6 +5613,52 @@
     ]
    }
   },
+  "/v1/hints": {
+   "get": {
+    "description": "Only for people who see the whole company: some hints are about supervisors.",
+    "operationId": "hints_v1_hints_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 62,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Hints"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Hints",
+    "tags": [
+     "hints"
+    ]
+   }
+  },
   "/v1/holidays": {
    "get": {
     "operationId": "list_holidays_v1_holidays_get",
@@ -6774,7 +6942,7 @@
   },
   "/v1/punches": {
    "post": {
-    "description": "`data` is a PunchIn as JSON. The selfie travels with it, because the match decides whether the punch is allowed.",
+    "description": "`data` is a PunchIn as JSON. The selfie travels with it, because the match decides whether the punch is allowed.\n`turned` is a second selfie with the head turned, for sites that ask for it.",
     "operationId": "punch_v1_punches_post",
     "requestBody": {
      "content": {
