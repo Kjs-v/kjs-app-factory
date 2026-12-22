@@ -64,7 +64,9 @@ def _counting(f: DayFacts) -> list[PunchFact]:
     rows = [p for p in f.punches if not p.rejected and p.source != "correction"]
     if f.correction:
         asked_in, asked_out = f.correction
-        rows = [p for p in rows if p.at > (asked_out or asked_in)]
+        rows = sorted((p for p in rows if p.at > (asked_out or asked_in)), key=lambda p: p.at)
+        while asked_out and rows and rows[0].kind == "out":
+            rows.pop(0)  # the forgotten "out" that the correction was asked for
         if not asked_out and rows and rows[0].kind == "in":
             rows = [p for p in rows if p.kind == "out" or p.at > rows[0].at]
         rows.append(PunchFact("in", asked_in, "correction"))

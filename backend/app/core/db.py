@@ -17,6 +17,7 @@ engine = create_async_engine(
     pool_size=10,
     max_overflow=10,
     pool_pre_ping=True,
+    hide_parameters=True,  # an error text must never carry a location or a code into the logs
     connect_args={"server_settings": {"statement_timeout": "15000", "timezone": "UTC"}},
 )
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)

@@ -43,16 +43,17 @@ async def state_of(db: AsyncSession, employee_id: uuid.UUID) -> str:
 
 
 def _drop(row: FaceEnrolment, state: str) -> str | None:
-    """Stop using a face: the template goes at once. Returns the photo to delete after the commit."""
+    """Stop using a face: the template goes at once. Returns the photo to delete."""
     key = row.photo_key
     row.state, row.template, row.photo_key = state, None, None
     return key
 
 
-async def _delete_photos(keys: list[str | None]) -> None:
+async def _delete_photos(db: AsyncSession, keys: list[str | None]) -> None:
+    """Through the outbox, saved together with the change: if the store is down, it is tried again."""
     for key in keys:
         if key:
-            await get_storage().delete(key)
+            await notify.enqueue(db, "file.delete", {"key": key}, f"delete:{key}")
 
 
 async def enrol(db: AsyncSession, me: Me, photo: bytes, consent: bool) -> None:
@@ -66,6 +67,7 @@ async def enrol(db: AsyncSession, me: Me, photo: bytes, consent: bool) -> None:
     await get_storage().put(key, reading.jpeg, "image/jpeg")
     await db.execute(select(Employee.id).where(Employee.id == me.id).with_for_update())
     old = [_drop(row, "removed") for row in await _of(db, me.id, "pending")]
+    await _delete_photos(db, old)
     await db.flush()
     db.add(
         FaceEnrolment(
@@ -86,8 +88,11 @@ async def enrol(db: AsyncSession, me: Me, photo: bytes, consent: bool) -> None:
         db, boss, "face.new", f"{me.employee.name} added a face photo. Please check it", "/approvals"
     )
     audit.record(db, me.id, "face.enrol", "employee", me.id)
-    await db.commit()
-    await _delete_photos(old)
+    try:
+        await db.commit()
+    except Exception:
+        await get_storage().delete(key)  # nothing refers to it
+        raise
 
 
 @dataclass(frozen=True)
@@ -202,16 +207,14 @@ async def decide(db: AsyncSession, me: Me, face_id: uuid.UUID, approve: bool, no
         "/face",
     )
     audit.record(db, me.id, "face.approve" if approve else "face.reject", "employee", person.id)
+    await _delete_photos(db, old)
     await db.commit()
-    await _delete_photos(old)
 
 
 async def forget(db: AsyncSession, employee_id: uuid.UUID) -> None:
     """Used when someone leaves. The caller commits; the photos go through the outbox so they can't be forgotten."""
     for row in await _of(db, employee_id, "pending", "approved"):
-        key = _drop(row, "removed")
-        if key:
-            await notify.enqueue(db, "file.delete", {"key": key}, f"delete:{key}")
+        await _delete_photos(db, [_drop(row, "removed")])
 
 
 async def withdraw(db: AsyncSession, me: Me) -> None:

@@ -24,14 +24,14 @@ export function Import() {
         <Panel className="flex flex-col items-start gap-4 p-5"><p className="text-lg font-semibold">Saved: {c?.new} new and {c?.changed} changed.</p><LinkButton href="/employees" look="main">See employees</LinkButton></Panel>
       ) : (
         <Panel className="flex flex-col gap-5 p-5">
-          <Input label="CSV file" type="file" accept=".csv,text/csv" help="In Excel: Save As, then CSV UTF-8. Dates like 2026-12-31." onChange={(e) => { const f = e.target.files?.[0]; setResult(null); if (f) check.mutate(f); }} />
+          <Input label="CSV file" type="file" accept=".csv,text/csv" help="In Excel: Save As, then CSV UTF-8. Dates like 2026-12-31. A column you leave out changes nothing; an empty cell empties the value." onChange={(e) => { const f = e.target.files?.[0]; setResult(null); if (f) check.mutate(f); }} />
           <Problem error={check.error ?? save.error} />
           {check.isPending && <p role="status" className="text-soft">Checking the file</p>}
           {result && c && (
             <>
               <p className="text-lg"><b>{c.new}</b> new, <b>{c.changed}</b> changed, <b>{c.same}</b> without a change, <b className={c.rejected ? "text-stop" : ""}>{c.rejected}</b> rejected</p>
               {result.rejected.length > 0 && <Table heads={["Line", "Employee ID", "Name", "Why it was rejected"]}>{result.rejected.slice(0, 200).map((r) => <tr key={String(r.line)}><td>{String(r.line)}</td><td>{String(r.employee_code)}</td><td>{String(r.name)}</td><td>{String(r.reason)}</td></tr>)}</Table>}
-              {result.sample.length > 0 && <Table heads={["", "Employee ID", "Name", "Site", "Shift", "Supervisor"]}>{result.sample.slice(0, 20).map((r) => <tr key={String(r.employee_code)}><td>{r.change === "new" ? "New" : "Changed"}</td><td>{String(r.employee_code)}</td><td>{String(r.name)}</td><td>{String(r.site_code)}</td><td>{String(r.shift)}</td><td>{r.supervisor_code ? String(r.supervisor_code) : "–"}</td></tr>)}</Table>}
+              {result.sample.length > 0 && <Table heads={["", "Employee ID", "Name", "Site", "Shift", "Supervisor", "Will be emptied"]}>{result.sample.slice(0, 20).map((r) => <tr key={String(r.employee_code)}><td>{r.change === "new" ? "New" : "Changed"}</td><td>{String(r.employee_code)}</td><td>{String(r.name)}</td><td>{String(r.site_code)}</td><td>{String(r.shift)}</td><td>{r.supervisor_code ? String(r.supervisor_code) : "–"}</td><td className="text-stop">{(r.clears as string[] | undefined)?.join(", ").replaceAll("_", " ")}</td></tr>)}</Table>}
               <div><Button look="main" busy={save.isPending} disabled={change === 0} onClick={() => save.mutate()}>{change === 0 ? "Nothing to save" : `Save ${change} people`}{(c.rejected ?? 0) > 0 && change > 0 ? ", skip the rejected" : ""}</Button></div>
             </>
           )}

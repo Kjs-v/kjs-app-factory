@@ -21,6 +21,9 @@ export class ApiError extends Error {
 export const isOffline = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500);
 
 let tokens: Tokens | null = null;
+let person = 0; // changes with every sign-in and sign-out, not with a renewal
+/** Work started for one person must stop when another one signs in on the same phone. */
+export const signedInAs = () => person;
 let signedOut: () => void = () => {};
 export const onSignedOut = (f: () => void) => { signedOut = f; };
 
@@ -29,7 +32,8 @@ export async function loadTokens(): Promise<boolean> {
   tokens = saved ? (JSON.parse(saved) as Tokens) : null;
   return tokens !== null;
 }
-export async function setTokens(t: Tokens | null) {
+export async function setTokens(t: Tokens | null, renewed = false) {
+  if (!renewed) person++;
   tokens = t;
   if (t) await secret.set("tokens", JSON.stringify(t));
   else await secret.remove("tokens");
@@ -56,10 +60,12 @@ let renewing: Promise<void> | null = null;
 function renew(used: string): Promise<void> {
   if (tokens && tokens.access_token !== used) return Promise.resolve();
   renewing ??= (async () => {
-    const refresh = tokens?.refresh_token;
+    const [refresh, who] = [tokens?.refresh_token, person];
     if (!refresh) throw new ApiError(401, "signed_out");
     const r = await raw("POST", "/auth/refresh", { refresh_token: refresh }, null, 20);
-    if (r.ok) return setTokens((await r.json()) as Tokens);
+    const fresh = r.ok ? ((await r.json()) as Tokens) : null;
+    if (who !== person) throw new ApiError(401, "signed_out"); // somebody else signed in meanwhile
+    if (fresh) return setTokens(fresh, true);
     if (r.status === 401) {
       await setTokens(null); // the waiting punches stay on the phone
       signedOut();
@@ -75,16 +81,31 @@ export async function call<T = void>(method: string, path: string, body?: unknow
   const make = async () => (typeof body === "function" ? (body as () => Promise<FormData>)() : body);
   const open = path.startsWith("/auth/") && path !== "/auth/logout";
   const used = open ? null : (tokens?.access_token ?? null);
+  const who = person;
   if (!open && !used) throw new ApiError(401, "signed_out");
   let r = await raw(method, path, await make(), used, seconds);
   if (r.status === 401 && used) {
-    await renew(used);
+    if (who === person) await renew(used);
+    if (who !== person) throw new ApiError(401, "signed_out");
     r = await raw(method, path, await make(), tokens?.access_token ?? null, seconds);
   }
   if (r.status === 204) return undefined as T;
   const data = await r.json().catch(() => null);
   if (r.ok && data !== null) return data as T;
   throw new ApiError(r.ok ? 502 : r.status, data?.code ?? "server_error", data?.message);
+}
+
+/** Can the server be reached right now? Asked only when a punch would otherwise be refused on the phone. */
+export async function reachable(): Promise<boolean> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 5000);
+  try {
+    return (await fetch(`${API}/health/live`, { signal: stop.signal })).status < 500;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** A private picture as a data address. An <Image> can't send our token by itself on every platform. */

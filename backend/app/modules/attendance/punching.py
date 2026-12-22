@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock, geo
-from app.core.errors import AppError, bad
+from app.core.errors import AppError, bad, conflict
 from app.core.storage import get_storage
 from app.modules.attendance import days
 from app.modules.attendance.models import MonthLock, Punch, PunchAttempt, PunchLocation, PunchPhoto
@@ -93,7 +93,9 @@ class Case:
 
 def fingerprint(data: PunchIn) -> str:
     # Not sent_at: that changes with every retry
-    return hashlib.sha256(data.model_dump_json(exclude={"sent_at", "clock_changed"}).encode()).hexdigest()
+    return hashlib.sha256(
+        data.model_dump_json(exclude={"sent_at", "clock_changed", "employee_id"}).encode()
+    ).hexdigest()
 
 
 def when(data: PunchIn, received: datetime) -> tuple[datetime, bool, set[str]]:
@@ -198,6 +200,9 @@ async def _face(db: AsyncSession, me: Me, case: Case, selfie: bytes | None, thre
 async def submit(db: AsyncSession, me: Me, data: PunchIn, selfie: bytes | None) -> PunchAnswer:
     if me.device_id is None:
         raise AppError(403, "phone_only", "Punch from your registered phone.")
+    if data.employee_id not in (None, me.id):
+        # Two people share a phone. The app keeps it until the right person signs in
+        raise conflict("wrong_person", "This punch belongs to another person.")
     seen = await _seen(db, me, data)
     if seen:
         return seen
@@ -235,6 +240,10 @@ async def submit(db: AsyncSession, me: Me, data: PunchIn, selfie: bytes | None) 
             log.exception("selfie not stored")
             case.jpeg = b""
             case.flags.add("photo_lost")
+            # A slow upload can still arrive later, and then nobody would know about the file
+            await notify.enqueue(
+                db, "file.delete", {"key": key}, f"delete:{key}", clock.now() + timedelta(hours=1)
+            )
     # One lock order everywhere: the person, then the day. Two punches at once wait for each other here
     await db.execute(select(Employee.id).where(Employee.id == me.id).with_for_update())
     if case.site and await db.scalar(

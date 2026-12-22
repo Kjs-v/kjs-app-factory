@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform } from "react-native";
 import type { Me, Tokens } from "@api";
 import { call, isOffline, loadTokens, onSignedOut, setTokens } from "@/core/api";
+import { confirm } from "@/core/clock";
 import { client } from "@/core/query";
 import { store } from "@/core/store";
 import { LanguageContext, phoneLanguage, type Language } from "@/core/words";
@@ -36,6 +37,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const me = await call<Me>("GET", "/me");
       who.current = me.id;
       await store.set("me", JSON.stringify(me));
+      await confirm(me.server_time);
       setState((s) => ({ ...s, step: "in", me, offline: false, problem: null }));
     } catch (e) {
       // The last known profile is enough to punch without network

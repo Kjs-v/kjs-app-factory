@@ -101,6 +101,11 @@ def test_waiting_and_rejected():
     assert run(i(9, rejected=True)).status == "absent"
 
 
+def test_correction_to_an_earlier_out():
+    r = run(i(9), o(20), correction=(at(9), at(18)))
+    assert (r.status, r.worked_minutes, r.last_out) == ("present", 540, at(18))
+
+
 def test_correction_replaces_but_later_punches_count():
     r = run(i(11), correction=(at(9), at(18)))
     assert (r.status, r.worked_minutes, r.first_in) == ("present", 540, at(9))

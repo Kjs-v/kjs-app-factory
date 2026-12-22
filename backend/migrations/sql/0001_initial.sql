@@ -387,6 +387,7 @@ GRANT USAGE ON SCHEMA public TO kjs_app;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO kjs_app;
 REVOKE UPDATE ON punches, punch_attempts, audit_log, punch_reviews, notice_acceptances FROM kjs_app;
 -- Deleting is allowed only where rows are meant to go
-GRANT DELETE ON attendance_days, punch_attempts, punch_locations, punch_photos, refresh_tokens, sessions, login_codes, outbox, notifications,
+-- Assignments: only a planned move after somebody's last working day
+GRANT DELETE ON attendance_days, employee_assignments, punch_attempts, punch_locations, punch_photos, refresh_tokens, sessions, login_codes, outbox, notifications,
   employee_roles, roles, month_locks, holidays, report_runs TO kjs_app;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO kjs_app;

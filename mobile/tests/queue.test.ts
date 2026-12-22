@@ -5,9 +5,12 @@ import type { PunchRow } from "@/core/store.types";
 import { flush, savePunch, sendNow } from "@/features/punch/queue";
 
 let mockRows: PunchRow[] = [];
+let mockPerson = 1;
+let mockClockRuns = true;
 const mockNotes = new Map<string, string>();
 jest.mock("expo-crypto", () => ({ randomUUID: () => `id-${Math.random()}` }));
-jest.mock("@/core/api", () => ({ ApiError: class extends Error { status; code; constructor(mockStatus: number, mockCode: string) { super(mockCode); this.status = mockStatus; this.code = mockCode; } }, call: jest.fn() }));
+jest.mock("@/core/api", () => ({ ApiError: class extends Error { status; code; constructor(mockStatus: number, mockCode: string) { super(mockCode); this.status = mockStatus; this.code = mockCode; } }, call: jest.fn(), signedInAs: () => mockPerson }));
+jest.mock("@/core/clock", () => ({ jumped: async () => false, reading: async () => ({ at: 0, up: 0 }), runs: async () => mockClockRuns }));
 jest.mock("@/core/files", () => ({ keepPhoto: jest.fn(async (_: string, id: string) => `${id}.jpg`), dropPhoto: jest.fn(), attach: jest.fn(async () => true) }));
 jest.mock("@/core/store", () => {
   const change = (id: string, v: object) => { mockRows = mockRows.map((r) => (r.id === id ? { ...r, ...v } : r)); };
@@ -82,6 +85,26 @@ test("another person's punches are never sent with this sign-in", async () => {
   await save("e2");
   await flush("e1");
   expect(server).not.toHaveBeenCalled();
+});
+test("when another person signs in, the run stops and nothing goes out under their name", async () => {
+  await save();
+  await save("e1", "out");
+  server.mockImplementation(async () => { mockPerson = 2; throw new ApiError(401, "signed_out"); });
+  const first = flush("e1");
+  const second = flush("e2");
+  await Promise.all([first, second]);
+  expect(server).toHaveBeenCalledTimes(1);
+  expect(states()).toEqual(["waiting", "waiting"]);
+});
+test("a clock that was changed is told to the server", async () => {
+  mockClockRuns = false;
+  server.mockResolvedValue(stored);
+  await sendNow(await save(), "e1");
+  const form = (await server.mock.calls[0][2]()) as unknown as { _parts?: [string, string][]; get?: (k: string) => string };
+  const data = JSON.parse(form.get ? form.get("data") : form._parts!.find(([k]) => k === "data")![1]);
+  expect(data).toMatchObject({ clock_changed: true, employee_id: "e1" });
+  expect(data.clock).toBeUndefined();
+  mockClockRuns = true;
 });
 test("a full phone: the error is told and no photo is left behind", async () => {
   (store.add as jest.Mock).mockRejectedValueOnce(new Error("disk full"));

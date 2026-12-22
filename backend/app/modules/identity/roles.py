@@ -34,13 +34,14 @@ async def list_roles(db: AsyncSession) -> list[RoleOut]:
     ]
 
 
-def _check(me: Me, permissions: list[str]) -> list[str]:
+def _check(me: Me, permissions: list[str], scope: str = "all", site_id: uuid.UUID | None = None) -> list[str]:
+    """A role itself counts as "all", because it can be given to anybody."""
     unknown = set(permissions) - set(PERMISSIONS)
     if unknown:
         raise bad("unknown_permission", f"Unknown permission: {', '.join(sorted(unknown))}")
-    more = [p for p in permissions if not me.can(p)]
+    more = [p for p in permissions if not me.covers([p], scope, site_id)]
     if more:
-        raise AppError(403, "too_much", "You can't give a permission that you don't have.", more)
+        raise AppError(403, "too_much", "You can't give more than you have yourself.", more)
     return [p for p in PERMISSIONS if p in permissions]
 
 
@@ -145,12 +146,12 @@ async def set_grants(db: AsyncSession, me: Me, employee_id: uuid.UUID, grants: l
     roles = {r.id: r for r in (await db.scalars(select(Role))).all()}
     before = await grants_of(db, employee_id)
     for old in before:
-        _check(me, roles[old.role_id].permissions)
+        _check(me, roles[old.role_id].permissions, old.scope, old.site_id)
     for g in grants:
         role = roles.get(g.role_id)
         if role is None:
             raise not_found("Role")
-        _check(me, role.permissions)
+        _check(me, role.permissions, g.scope, g.site_id)
         if (g.scope == "site") != (g.site_id is not None):
             raise bad("bad_scope", "Choose a site for the site scope, and only then.")
         useless = ALL_ONLY & set(role.permissions)
@@ -176,23 +177,18 @@ async def set_grants(db: AsyncSession, me: Me, employee_id: uuid.UUID, grants: l
     await db.commit()
 
 
-async def stronger_than(db: AsyncSession, me: Me) -> set[uuid.UUID]:
-    """People who hold a permission the caller doesn't have. Changing their email would hand over their login."""
-    rows = (
-        await db.execute(
-            select(EmployeeRole.employee_id, Role.permissions).join(Role, Role.id == EmployeeRole.role_id)
-        )
-    ).all()
-    return {person for person, permissions in rows if any(not me.can(p) for p in permissions)}
+async def stronger_than(db: AsyncSession, me: Me, employee_id: uuid.UUID | None = None) -> set[uuid.UUID]:
+    """People who may do something the caller may not, or for more people. Changing their email or giving
+    them a code would hand over their login."""
+    q = select(EmployeeRole.employee_id, Role.permissions, EmployeeRole.scope, EmployeeRole.site_id).join(
+        Role, Role.id == EmployeeRole.role_id
+    )
+    if employee_id is not None:
+        q = q.where(EmployeeRole.employee_id == employee_id)
+    rows = (await db.execute(q)).all()
+    return {person for person, permissions, scope, site in rows if not me.covers(permissions, scope, site)}
 
 
 async def not_stronger(db: AsyncSession, me: Me, employee_id: uuid.UUID) -> None:
-    """Refuse when the other person holds a permission the caller doesn't have."""
-    q = (
-        select(Role.permissions)
-        .join(EmployeeRole, EmployeeRole.role_id == Role.id)
-        .where(EmployeeRole.employee_id == employee_id)
-    )
-    held = {p for permissions in (await db.scalars(q)).all() for p in permissions}
-    if any(not me.can(p) for p in held):
+    if employee_id != me.id and await stronger_than(db, me, employee_id):
         raise AppError(403, "too_strong", "This person has more rights than you. Ask an admin.")

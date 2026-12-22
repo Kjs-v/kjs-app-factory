@@ -169,6 +169,23 @@ async function worker(code, site) {
   await page.getByText(/was not accepted/).waitFor({ state: "detached" });
   await face(page, "a2");
 
+  // Without network and outside the circle: kept for the supervisor, not refused on the phone
+  await network(page, false);
+  await page.context().setGeolocation({ latitude: site.lat + 0.02, longitude: site.lng, accuracy: 12 });
+  await press(page, "Punch in");
+  await page.waitForTimeout(500);
+  await press(page, "Take the selfie");
+  await page.getByText(/Saved on this phone at/).waitFor();
+  check(true, "without network a punch outside the circle is kept, not refused");
+  await press(page, "OK");
+  await network(page, true);
+  await page.context().setGeolocation({ latitude: site.lat, longitude: site.lng, accuracy: 12 });
+  await press(page, "Send now");
+  await page.getByText(/was not accepted/).waitFor();
+  check(await page.getByText("You are outside your work site").isVisible(), "back within two minutes, the server still refuses it and the person is told");
+  await press(page, "OK");
+  await page.getByText(/was not accepted/).waitFor({ state: "detached" });
+
   await page.getByRole("tab", { name: "My days" }).click();
   await page.getByText("Being checked").first().waitFor();
   await shot(page, "days");

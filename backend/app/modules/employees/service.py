@@ -228,6 +228,8 @@ async def _move_start(db: AsyncSession, person: Employee, joined_on: date) -> No
         return
     if first.valid.upper is not None and joined_on >= first.valid.upper:
         raise bad("bad_date", "The person already moved to another site or shift before this date.")
+    if first.valid.lower is not None and joined_on != first.valid.lower:
+        await _not_locked(db, {first.site_id}, min(joined_on, first.valid.lower))
     first.valid = Range(joined_on, first.valid.upper)
     await _rebuild(db, person.id, min(joined_on, person.joined_on))
 
@@ -243,6 +245,19 @@ async def _rebuild(db: AsyncSession, employee_id: uuid.UUID, start: date) -> Non
         await notify.enqueue(db, "days.rebuild", payload, f"rebuild:person:{uuid.uuid4()}")
 
 
+async def _not_locked(db: AsyncSession, sites: set[uuid.UUID], start: date) -> None:
+    """Salaries are done for a locked month, so nobody's site or shift changes in it."""
+    from app.modules.attendance.models import MonthLock
+
+    month = await db.scalar(
+        select(func.max(MonthLock.month)).where(
+            MonthLock.site_id.in_(sites), MonthLock.month >= start.replace(day=1)
+        )
+    )
+    if month:
+        raise conflict("month_locked", f"{month:%B %Y} is locked. Choose a later date, or unlock it first.")
+
+
 async def set_work(db: AsyncSession, person: Employee, work: WorkIn, start: date) -> bool:
     """New site, shift or supervisor from a date. Older days keep the old values. The caller commits."""
     now = await db.scalar(
@@ -250,9 +265,19 @@ async def set_work(db: AsyncSession, person: Employee, work: WorkIn, start: date
     )
     values = work.model_dump(include={"site_id", "shift_id", "supervisor_id"})
     if now is None:
-        raise bad("bad_date", "The date is before the person joined.")
+        # The first admin is made before there is any site, so this can be the very first one
+        some = await db.scalar(select(Assignment.id).where(Assignment.employee_id == person.id).limit(1))
+        if some or start < person.joined_on or (person.left_on and start > person.left_on):
+            raise bad("bad_date", f"{person.name} does not work here on this date.")
+        end = person.left_on + timedelta(days=1) if person.left_on else None
+        db.add(Assignment(employee_id=person.id, valid=Range(start, end), **values))
+        await db.flush()
+        await _rebuild(db, person.id, start)
+        return True
     if all(getattr(now, k) == v for k, v in values.items()):
         return False
+    if (now.site_id, now.shift_id) != (work.site_id, work.shift_id):
+        await _not_locked(db, {now.site_id, work.site_id}, start)
     if now.valid.lower == start:
         for key, value in values.items():
             setattr(now, key, value)
@@ -278,7 +303,8 @@ async def move(db: AsyncSession, actor_id: uuid.UUID, employee_id: uuid.UUID, bo
     await db.commit()
 
 
-async def leave(db: AsyncSession, me: Me, employee_id: uuid.UUID, left_on: date) -> None:
+async def leave(db: AsyncSession, me: Me, employee_id: uuid.UUID, left_on: date | None) -> None:
+    """Sets, changes or takes back (None) the last working day."""
     from app.modules.faces import service as faces
     from app.modules.identity import roles
     from app.modules.identity import service as identity
@@ -289,9 +315,14 @@ async def leave(db: AsyncSession, me: Me, employee_id: uuid.UUID, left_on: date)
     if person is None:
         raise not_found("Employee")
     await roles.not_stronger(db, me, employee_id)
-    if left_on < person.joined_on:
+    before, today = person.left_on, clock.today()
+    if left_on == before:
+        return
+    if left_on is not None and left_on < person.joined_on:
         raise bad("bad_date", "The leaving date is before the joining date.")
-    team = await db.scalar(
+    if min(d for d in (left_on, before) if d) < today - PAST_LIMIT:
+        raise bad("bad_date", f"The date can be at most {PAST_LIMIT.days} days back.")
+    team = left_on and await db.scalar(
         select(func.count())
         .select_from(Assignment)
         .join(Employee, Employee.id == Assignment.employee_id)
@@ -306,15 +337,44 @@ async def leave(db: AsyncSession, me: Me, employee_id: uuid.UUID, left_on: date)
             "has_team", f"{team} people still report to this person. Give them a new supervisor first."
         )
     audit.record(
-        db, me.id, "employee.leave", "employee", person.id, {"left_on": person.left_on}, {"left_on": left_on}
+        db, me.id, "employee.leave", "employee", person.id, {"left_on": before}, {"left_on": left_on}
     )
-    person.left_on = left_on
-    if left_on < clock.today():
-        person.status = "left"
+    if person.status == "left" and (left_on is None or left_on >= today):
+        # A wrong date is taken back. The person signs in again and adds the face photo again
+        if person.email and await db.scalar(
+            select(Employee.id).where(
+                Employee.email == person.email, Employee.status != "left", Employee.id != person.id
+            )
+        ):
+            raise conflict("email_taken", "Somebody else uses this email now. Change that first.")
+        person.status, person.left_on = "invited", left_on
+    elif left_on is not None and left_on < today:
+        person.status, person.left_on = "left", left_on
         await identity.end_everything(db, person.id)
         await faces.forget(db, person.id)
-    await _rebuild(db, person.id, left_on + timedelta(days=1))
+    else:
+        person.left_on = left_on
+    await _end_work(db, person.id, left_on + timedelta(days=1) if left_on else None)
+    await _rebuild(db, person.id, min(d for d in (left_on, before) if d) + timedelta(days=1))
     await db.commit()
+
+
+async def _end_work(db: AsyncSession, employee_id: uuid.UUID, end: date | None) -> None:
+    """The last site and shift end with the last working day, so the person is not absent afterwards."""
+    rows = (
+        await db.scalars(
+            select(Assignment)
+            .where(Assignment.employee_id == employee_id)
+            .order_by(func.lower(Assignment.valid))
+        )
+    ).all()
+    keep = [a for a in rows if end is None or (a.valid.lower and a.valid.lower < end)]
+    for a in rows[len(keep) :]:
+        await db.delete(a)
+    await db.flush()
+    if keep:
+        keep[-1].valid = Range(keep[-1].valid.lower, end)
+        await db.flush()
 
 
 async def close_leavers(db: AsyncSession) -> int:

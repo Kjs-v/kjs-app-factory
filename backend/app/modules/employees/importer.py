@@ -5,9 +5,10 @@ import hashlib
 import io
 import uuid
 from collections import Counter
+from datetime import date
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +60,19 @@ def read_csv(data: bytes) -> list[dict[str, str]]:
     return rows
 
 
+def _fill(row: ImportRow, old: Employee, given: dict[str, str], boss: Employee | None) -> None:
+    """A column that is not in the file changes nothing. A column that is there but empty clears the value."""
+    for key in PERSON:
+        if key not in given:
+            setattr(row, key, getattr(old, key))
+        elif getattr(old, key) and not getattr(row, key):
+            row.clears.append(key)
+    if "supervisor_code" not in given:
+        row.supervisor_code = boss.employee_code if boss and boss.status != "left" else None
+    elif boss and not row.supervisor_code:
+        row.clears.append("supervisor")
+
+
 async def _sort(
     db: AsyncSession, me: Me, raw: list[dict[str, str]]
 ) -> tuple[list[tuple[str, ImportRow]], list[dict]]:
@@ -70,8 +84,16 @@ async def _sort(
     today = clock.today()
     works = {
         a.employee_id: a
-        for a in (await db.scalars(select(Assignment).where(Assignment.valid.contains(today)))).all()
-    }
+        for a in (
+            await db.scalars(
+                select(Assignment)
+                .where(func.coalesce(func.upper(Assignment.valid), date.max) > today)
+                .order_by(func.lower(Assignment.valid).desc())
+            )
+        ).all()
+    }  # today's, or the first one of somebody who joins later
+    ids = {p.id: p for p in people.values()}
+    boss_of = {who: ids[a.supervisor_id] for who, a in works.items() if a.supervisor_id}
     seen = Counter(r["employee_code"].upper() for r in raw)
     mails = Counter(r["email"].lower() for r in raw if r.get("email"))
     in_file = {r["employee_code"].upper() for r in raw}
@@ -80,7 +102,7 @@ async def _sort(
     rejected: list[dict] = []
     for number, r in enumerate(raw, start=2):
         try:
-            row = ImportRow.model_validate({k: v for k, v in r.items() if v != ""})
+            row = ImportRow.model_validate({k: v for k, v in r.items() if v != "" and k in COLUMNS})
             why = None
         except ValidationError as e:
             err = e.errors()[0]
@@ -89,6 +111,9 @@ async def _sort(
             row.site_code = row.site_code.upper()
             boss = people.get(row.supervisor_code or "")
             old = people.get(row.employee_code)
+            if old is not None:
+                _fill(row, old, r, boss_of.get(old.id))
+                boss = people.get(row.supervisor_code or "")
             if seen[row.employee_code] > 1:
                 why = "this employee ID is in the file more than once"
             elif row.email and mails[row.email] > 1:
@@ -124,9 +149,7 @@ async def _sort(
                         and work.supervisor_id == (boss.id if boss else None)
                         and not (row.supervisor_code and boss is None)
                     )
-                    good.append(
-                        ("same" if same_person and (same_work or old.joined_on > today) else "changed", row)
-                    )
+                    good.append(("same" if same_person and same_work else "changed", row))
         if why is not None:
             rejected.append(
                 {
@@ -229,8 +252,8 @@ async def save(db: AsyncSession, me: Me, import_id: uuid.UUID) -> ImportOut:
         work = WorkIn(site_id=sites[row.site_code], shift_id=shifts[row.shift.lower()], supervisor_id=boss)
         if state == "new":
             db.add(Assignment(employee_id=person.id, valid=Range(row.joined_on, None), **work.model_dump()))
-        elif person.joined_on <= clock.today():
-            await set_work(db, person, work, clock.today())
+        else:
+            await set_work(db, person, work, max(clock.today(), person.joined_on))
     run.state, run.rows = "saved", []
     audit.record(db, me.id, "employee.import", "import", run.id, after=run.counts)
     await db.commit()

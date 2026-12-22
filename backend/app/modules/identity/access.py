@@ -1,7 +1,7 @@
 """Who is calling and what they may do. Checked on every request, so a role change or sign-out works at once."""
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Annotated, Any
 
@@ -39,6 +39,19 @@ class Me:
     @staticmethod
     def _counts(grant: Grant, permission: str) -> bool:
         return permission in grant.permissions and (permission not in ALL_ONLY or grant.scope == "all")
+
+    def covers(self, permissions: Iterable[str], scope: str, site_id: uuid.UUID | None) -> bool:
+        """Could the caller do all this as well, for at least as many people?"""
+        for p in permissions:
+            if p in ALL_ONLY and scope != "all":
+                continue  # has no effect with this scope
+            mine = [g for g in self.grants if self._counts(g, p)]
+            if any(g.scope == "all" for g in mine) or (scope == "own" and mine):
+                continue
+            if scope == "site" and any(g.scope == "site" and g.site_id == site_id for g in mine):
+                continue
+            return False
+        return True
 
     @property
     def permissions(self) -> list[str]:

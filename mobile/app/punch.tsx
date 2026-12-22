@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Linking, View } from "react-native";
+import { reachable } from "@/core/api";
 import { check, type Place } from "@/core/geo";
 import { client } from "@/core/query";
 import { color, space } from "@/core/theme";
@@ -31,7 +32,7 @@ export default function PunchScreen() {
   const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/")), []);
 
   const finish = useCallback(async (place: Place | null, photo: string | null) => {
-    if (working.current) return; // a double tap makes one punch
+    if (working.current || !alive.current) return; // a double tap makes one punch, and Cancel means no punch
     working.current = true;
     setStep({ at: "sending" });
     const at = new Date();
@@ -59,12 +60,15 @@ export default function PunchScreen() {
     const reading: Reading = await readPlace().catch(() => ({ place: null, why: "not_found" as const }));
     if (!alive.current) return;
     const found = check(site, reading.place);
-    if (found.problem && site.outside_policy === "block") {
+    // Without network the place can't be tried again later, so the punch is kept and the supervisor decides
+    if (found.problem && site.outside_policy === "block" && (await reachable())) {
+      if (!alive.current) return;
       const code = found.problem === "no_location" && reading.why === "not_found" ? "weak_gps" : found.problem;
       return setStep({ at: "refused", code, distance: found.distance, settings: reading.why === "refused" });
     }
     if (site.face_policy === "off") return void finish(reading.place, null);
-    if (me.face_state === "none" && site.face_policy === "block") return setStep({ at: "refused", code: "face_not_enrolled", distance: null });
+    if (!alive.current) return;
+    if (me.face_state === "none" && site.face_policy === "block" && (await reachable())) return setStep({ at: "refused", code: "face_not_enrolled", distance: null });
     setStep({ at: "selfie", place: reading.place });
   }, [site, me.face_state, finish]);
 

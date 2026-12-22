@@ -9,6 +9,7 @@ Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, m
 
 class PunchIn(BaseModel):
     client_event_id: uuid.UUID
+    employee_id: uuid.UUID | None = None  # who pressed the button, for phones that are shared
     kind: Literal["in", "out"]
     captured_at: AwareDatetime  # the phone's clock when the person pressed the button
     sent_at: AwareDatetime  # the phone's clock when this was sent

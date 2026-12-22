@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import smtplib
+import ssl
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import date, timedelta
@@ -43,7 +44,7 @@ def _send(message: EmailMessage) -> None:
         )
         return
     with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=15) as server:
-        server.starttls()
+        server.starttls(context=ssl.create_default_context())  # checks the certificate
         if s.smtp_user:
             server.login(s.smtp_user, s.smtp_password)
         server.send_message(message)

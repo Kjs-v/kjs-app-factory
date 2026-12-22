@@ -62,7 +62,7 @@ class MoveIn(WorkIn):
 
 
 class LeaveIn(BaseModel):
-    left_on: date
+    left_on: date | None  # empty takes a wrong date back
 
 
 class EmployeeOut(BaseModel):
@@ -90,6 +90,7 @@ class ImportRow(PersonIn):
     site_code: str
     shift: str
     supervisor_code: str | None = None
+    clears: list[str] = []  # filled by us: what the person has now and the file empties
 
     @model_validator(mode="after")
     def not_own_supervisor(self) -> "ImportRow":

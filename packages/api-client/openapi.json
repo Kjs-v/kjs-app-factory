@@ -1141,9 +1141,16 @@
    "LeaveIn": {
     "properties": {
      "left_on": {
-      "format": "date",
-      "title": "Left On",
-      "type": "string"
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left On"
      }
     },
     "required": [
@@ -1919,6 +1926,19 @@
       "default": false,
       "title": "Clock Changed",
       "type": "boolean"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Employee Id"
      },
      "fake_location": {
       "default": false,

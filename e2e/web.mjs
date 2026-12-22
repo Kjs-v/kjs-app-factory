@@ -93,6 +93,16 @@ async function jobs() {
   await page.getByRole("dialog").waitFor({ state: "detached" });
   check(true, "role given");
 
+  // Leaving, and taking a wrong date back
+  await page.getByRole("button", { name: "This person is leaving" }).click();
+  await page.getByRole("button", { name: "Save the last day" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Change the last day" }).click();
+  await page.getByRole("button", { name: /is not leaving/ }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "This person is leaving" }).waitFor();
+  check(true, "a wrong leaving date is taken back");
+
   // Import, a report, a setting
   await page.goto(`${BASE}/employees/import`);
   await page.getByLabel("CSV file").setInputFiles({ name: "a.csv", mimeType: "text/csv", buffer: Buffer.from(`employee_code,name,joined_on,site_code,shift\n${id}X,Imported Person,2026-12-01,HO,General\nBAD,No Site,2026-12-01,NOPE,General\n`) });
@@ -119,8 +129,13 @@ async function jobs() {
   check((await page.evaluate(() => document.cookie)) === "", "tokens are hidden from the page");
   const other = await page.request.post(`${BASE}/api/v1/notifications/read`, { headers: { Origin: "https://evil.example" } });
   check(other.status() === 403, "another website can't act for you");
+  // After a pause the short token is gone. Signing out must still end the session on the server
+  const old = (await page.context().cookies()).find((c) => c.name === "kjs_refresh").value;
+  await page.context().clearCookies({ name: "kjs_access" });
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("**/login");
+  const reuse = await fetch(`${process.env.API ?? "http://localhost:8000"}/v1/auth/refresh`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: old }) });
+  check(reuse.status === 401, "after signing out, an old copy of the session is useless");
   await page.goto(`${BASE}/employees`);
   await page.waitForURL("**/login");
   check(true, "signed out");

@@ -39,9 +39,10 @@ export function Person({ id }: { id: string }) {
                 <div className="mt-5 flex flex-col gap-2 border-t border-line pt-4">
                   {can("employees.manage") && <Button onClick={() => setOpen("move")}>Change site, shift or supervisor</Button>}
                   {can("roles.manage") && <Button onClick={() => setOpen("roles")}>Roles</Button>}
-                  {can("employees.manage") && <Button look="danger" onClick={() => setOpen("leave")}>This person is leaving</Button>}
+                  {can("employees.manage") && <Button look="danger" onClick={() => setOpen("leave")}>{e.left_on ? "Change the last day" : "This person is leaving"}</Button>}
                 </div>
               )}
+              {e.status === "left" && can("employees.manage") && <div className="mt-5 border-t border-line pt-4"><Button onClick={() => setOpen("leave")}>Change the last day</Button></div>}
             </Panel>
           </div>
           {open === "edit" && <Edit e={e} close={close} />}{open === "move" && <Move e={e} close={close} />}{open === "leave" && <Leave e={e} close={close} />}
@@ -105,13 +106,14 @@ function Move({ e, close }: P) {
   );
 }
 function Leave({ e, close }: P) {
-  const [on, setOn] = useState(today());
-  const save = useSend(() => call("POST", `/employees/${e.id}/leave`, { left_on: on }), close);
+  const [on, setOn] = useState(e.left_on ?? today());
+  const save = useSend((last: string | null) => call("POST", `/employees/${e.id}/leave`, { left_on: last }), close);
   return (
     <Dialog title={`${e.name} is leaving`} onClose={close}>
       <p>After this day {e.name} can&apos;t sign in or punch, and the face photo is deleted. The attendance stays.</p>
       <Input label="Last working day" type="date" value={on} onChange={(x) => setOn(x.target.value)} />
-      <Problem error={save.error} /><Button look="danger" busy={save.isPending} onClick={() => save.mutate()}>Save the last day</Button>
+      <Problem error={save.error} /><Button look="danger" busy={save.isPending} disabled={!on} onClick={() => save.mutate(on)}>Save the last day</Button>
+      {e.left_on && <><p className="text-soft">Was it a mistake? {e.name} can then sign in again, but has to add the face photo again.</p><Button disabled={save.isPending} onClick={() => save.mutate(null)}>{e.name} is not leaving</Button></>}
     </Dialog>
   );
 }

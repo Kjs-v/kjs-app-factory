@@ -1419,11 +1419,8 @@ export interface components {
         };
         /** LeaveIn */
         LeaveIn: {
-            /**
-             * Left On
-             * Format: date
-             */
-            left_on: string;
+            /** Left On */
+            left_on: string | null;
         };
         /** MeOut */
         MeOut: {
@@ -1707,6 +1704,11 @@ export interface components {
              * @default false
              */
             clock_changed: boolean;
+            /**
+             * Employee Id
+             * @default null
+             */
+            employee_id: string | null;
             /**
              * Fake Location
              * @default false

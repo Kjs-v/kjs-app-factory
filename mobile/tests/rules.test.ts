@@ -1,8 +1,10 @@
+import { fits } from "@/core/clock";
 import { check, distance } from "@/core/geo";
 import { indiaDay, indiaTime, moment, moveMonth, say } from "@/core/words";
 import { state } from "@/features/punch/last";
 
 jest.mock("@/features/punch/queue", () => ({ onQueueChange: () => () => {}, tell: () => {} }));
+jest.mock("expo-device", () => ({}));
 jest.mock("@/core/store", () => ({ store: {} }));
 jest.mock("expo-localization", () => ({ getLocales: () => [{ languageCode: "hi" }] }));
 
@@ -32,3 +34,11 @@ test("in or out", () => {
   expect(state(day, null, now).inside).toBe(true);
   expect(state(day, last("out", "2026-12-22T11:00:00Z"), now).inside).toBe(false);
 });
+const min = 60_000;
+test.each([
+  ["normal", 10 * min, 10 * min, true],
+  ["the phone slept: its uptime stood still", 480 * min, 5 * min, true],
+  ["the clock was set back", -90 * min, 10 * min, false],
+  ["set back a little, but the phone was awake longer", 5 * min, 60 * min, false],
+  ["the phone was restarted", 60 * min, -500 * min, true],
+])("clock: %s", (_, wall, up, ok) => expect(fits({ at: 1e12, up: 1000 * min }, { at: 1e12 + wall, up: 1000 * min + up })).toBe(ok));
