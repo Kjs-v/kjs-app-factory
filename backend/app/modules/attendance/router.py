@@ -23,6 +23,7 @@ from app.modules.attendance.schemas import (
     PersonDay,
     PunchAnswer,
     PunchIn,
+    RefusedIn,
     ReviewItem,
     SiteMonth,
     Summary,
@@ -66,6 +67,12 @@ async def punch(
     await limits.hit("punch", str(me.id), 200, 600)
     photos = [await read_photo(p) if p else None for p in (selfie, turned)]
     return await punching.submit(db, me, body, *photos)
+
+
+@router.post("/punches/refused", status_code=204)
+async def note_refused(body: RefusedIn, me: Anyone, db: Db) -> None:
+    await limits.hit("punch-refused", str(me.id), 30, 600)
+    await punching.note_refusal(db, me, body)
 
 
 @router.post("/punches/assisted")

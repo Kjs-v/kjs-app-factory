@@ -1,5 +1,5 @@
 import { ApiError, call } from "@/core/api";
-import { attach, dropPhoto, keepPhoto } from "@/core/files";
+import { attach, dropCache, dropPhoto, keepPhoto } from "@/core/files";
 import { store } from "@/core/store";
 import type { PunchRow } from "@/core/store.types";
 import { flush, savePunch, sendNow } from "@/features/punch/queue";
@@ -11,7 +11,7 @@ const mockNotes = new Map<string, string>();
 jest.mock("expo-crypto", () => ({ randomUUID: () => `id-${Math.random()}` }));
 jest.mock("@/core/api", () => ({ ApiError: class extends Error { status; code; constructor(mockStatus: number, mockCode: string) { super(mockCode); this.status = mockStatus; this.code = mockCode; } }, call: jest.fn(), signedInAs: () => mockPerson }));
 jest.mock("@/core/clock", () => ({ jumped: async () => false, reading: async () => ({ at: 0, up: 0 }), runs: async () => mockClockRuns }));
-jest.mock("@/core/files", () => ({ keepPhoto: jest.fn(async (_: string, id: string) => `${id}.jpg`), dropPhoto: jest.fn(), attach: jest.fn(async () => true) }));
+jest.mock("@/core/files", () => ({ keepPhoto: jest.fn(async (_: string, id: string) => `${id}.jpg`), dropPhoto: jest.fn(), dropCache: jest.fn(), sweep: jest.fn(), attach: jest.fn(async () => true) }));
 jest.mock("@/core/store", () => {
   const change = (id: string, v: object) => { mockRows = mockRows.map((r) => (r.id === id ? { ...r, ...v } : r)); };
   return { store: {
@@ -46,6 +46,13 @@ test("both photos of a punch are kept, sent and deleted together", async () => {
   await sendNow(id, "e1");
   expect((attach as jest.Mock).mock.calls.slice(-2).map((c) => c[1])).toEqual(["selfie", "turned"]);
   expect((dropPhoto as jest.Mock).mock.calls.map((c) => c[0])).toEqual([`${id}.jpg`, `${id}-turned.jpg`]);
+});
+test("a full phone leaves no photos behind", async () => {
+  (keepPhoto as jest.Mock).mockResolvedValueOnce("a.jpg").mockRejectedValueOnce(new Error("full"));
+  await expect(savePunch({ employeeId: "e1", kind: "in", at: new Date(), place, photo: "cache/x.jpg", turned: "cache/y.jpg" })).rejects.toThrow("full");
+  expect((dropPhoto as jest.Mock).mock.calls.map((c) => c[0])).toEqual([expect.stringMatching(/^id-[\d.]+\.jpg$/), expect.stringMatching(/-turned\.jpg$/)]);
+  expect(dropCache).toHaveBeenLastCalledWith("cache/x.jpg", "cache/y.jpg");
+  expect(mockRows).toEqual([]);
 });
 test("without network everything stays, photo included, and goes later in order", async () => {
   server.mockRejectedValue(new ApiError(0, "offline"));

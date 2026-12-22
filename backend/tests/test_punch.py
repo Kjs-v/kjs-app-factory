@@ -296,6 +296,18 @@ async def test_head_turn(world, models, _clean):
     assert len(list(_clean.folder.rglob("*.jpg"))) == before + 1  # the second photo is never kept
 
 
+async def test_one_photo_and_its_mirror_image_are_not_a_turned_head(world, models):
+    import cv2
+    import numpy as np
+
+    await set_site(world.site.id, face_policy="block", head_turn=True)
+    await enrol(world.worker)
+    await approve(world)
+    flipped = cv2.imdecode(np.frombuffer(photo("a2"), np.uint8), 1)[:, ::-1]
+    r = await world.worker.punch(selfie=photo("a2"), turned=cv2.imencode(".jpg", flipped)[1].tobytes())
+    assert r["code"] == "not_turned"
+
+
 async def test_head_turn_offline_or_review_is_kept_and_marked(world, models):
     await set_site(world.site.id, face_policy="block", head_turn=True)
     await enrol(world.worker)

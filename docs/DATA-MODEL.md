@@ -47,3 +47,6 @@ The migration `backend/migrations/sql/0001_initial.sql` is the exact truth. New 
 1. **face_enrolments**: one approved and one waiting face per person. The template is encrypted with `KJS_DATA_KEY`. Photo and template are deleted when the person takes back consent or leaves.
 2. **punch_attempts**: refused tries, with the reason and distance. Deleted after 90 days.
 3. **punches.face_result, face_score**: what the face check said.
+4. **leave_types, leave_requests, leave_days, leave_decisions, leave_ledger** (migration 0002). `leave_days` has one row per person and day, so nobody can be on leave twice. `leave_decisions` and `leave_ledger` are append-only.
+5. **notifications.data**: the facts of a message, so the phone can say it in the person's language.
+6. **sites.head_turn, devices.install_id** (migration 0003): the second selfie, and a random number per installed app, to see one phone used for several people.

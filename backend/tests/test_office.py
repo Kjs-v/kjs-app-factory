@@ -158,6 +158,8 @@ async def test_every_route_is_closed(world, api):
             )
             if path in EVERYBODY and not (path in ("/v1/holidays", "/v1/leave/types") and method == "post"):
                 continue
+            if (method, path) == ("post", "/v1/punches/refused"):  # the phone tells what it refused itself
+                continue
             r = await world.worker.call(method.upper(), url.removeprefix("/v1"))
             assert r.status_code == 403, f"{method} {path} is open to every employee: {r.status_code}"
             checked += 1

@@ -31,8 +31,8 @@ def dates(row: LeaveRequest) -> dict[str, str]:
     return {"start": row.start_day.isoformat(), "end": row.end_day.isoformat()}
 
 
-def span(row: LeaveRequest) -> str:
-    a, b = f"{row.start_day:%d %b}", f"{row.end_day:%d %b}"
+def span(row: LeaveRequest, start: date | None = None) -> str:
+    a, b = f"{start or row.start_day:%d %b}", f"{row.end_day:%d %b}"
     return a if a == b else f"{a} to {b}"
 
 
@@ -211,7 +211,7 @@ async def decide(db: AsyncSession, me: Me, request_id: uuid.UUID, body: LeaveDec
     row = await _load(db, request_id, person.id)
     kind = await db.get_one(LeaveType, row.type_id)
     step = "cancel" if row.cancel_from else row.state
-    if step not in ("manager", "hr", "cancel"):
+    if step not in ("manager", "hr", "cancel") or (body.step and body.step != step):
         raise conflict("already_decided", "Somebody has already decided on this request.")
     if not body.approve and len(body.note) < 3:
         raise bad("reason_needed", "Please say why you reject this request.")
@@ -233,6 +233,8 @@ async def decide(db: AsyncSession, me: Me, request_id: uuid.UUID, body: LeaveDec
     )
     # Read before it changes: a shortened leave has another last day
     text, facts, result = span(row), dates(row), decision
+    if row.cancel_from:
+        text, facts = span(row, row.cancel_from), {**facts, "start": row.cancel_from.isoformat()}
     if step == "cancel":
         result = "cancelled" if body.approve else "kept"
         if body.approve:
@@ -349,7 +351,7 @@ async def _take_back(db: AsyncSession, me: Me, row: LeaveRequest, kind: LeaveTyp
                 type_id=kind.id,
                 days=back,
                 kind="returned",
-                day=max(row.start_day, start),
+                day=row.start_day,  # the same year as the days it gives back
                 request_id=row.id,
                 created_by=me.id,
                 dedupe_key=f"returned:{row.id}:{start}",
@@ -368,6 +370,39 @@ async def _take_back(db: AsyncSession, me: Me, row: LeaveRequest, kind: LeaveTyp
     else:
         row.state, row.paid_days = "cancelled", None
     await _refresh(db, row.employee_id, start, end)
+
+
+async def end_with(db: AsyncSession, me: Me, employee_id: uuid.UUID, last: date) -> None:
+    """The person leaves the company: leave after the last working day is taken back and its days return."""
+    rows = await db.scalars(
+        select(LeaveRequest)
+        .where(
+            LeaveRequest.employee_id == employee_id,
+            LeaveRequest.state.in_(("manager", "hr", "approved")),
+            LeaveRequest.end_day > last,
+        )
+        .order_by(LeaveRequest.id)
+        .with_for_update()
+    )
+    for row in rows.all():
+        after = last + timedelta(days=1)
+        before = dates(row)
+        if row.state == "approved":
+            asked = row.cancel_from
+            row.cancel_from = max(row.start_day, after)
+            await _take_back(db, me, row, await db.get_one(LeaveType, row.type_id))
+            if asked and row.state == "approved" and asked <= row.end_day:
+                row.cancel_from = asked  # the earlier part still waits for HR
+        else:
+            await db.execute(delete(LeaveDay).where(LeaveDay.request_id == row.id, LeaveDay.day >= after))
+            left = await db.scalar(select(func.sum(LeaveDay.part)).where(LeaveDay.request_id == row.id))
+            if left:
+                row.end_day, row.days = last, left
+            else:
+                row.state = "cancelled"
+        audit.record(
+            db, me.id, "leave.end_with_job", "leave", row.id, before, {**dates(row), "state": row.state}
+        )
 
 
 async def _refresh(db: AsyncSession, employee_id: uuid.UUID, start: date, end: date) -> None:

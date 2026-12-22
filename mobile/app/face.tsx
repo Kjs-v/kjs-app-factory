@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { call } from "@/core/api";
-import { attachCache } from "@/core/files";
+import { attachCache, dropCache } from "@/core/files";
 import { useSend } from "@/core/query";
 import { space } from "@/core/theme";
 import { Banner, Button, Card, Check, Problem, Screen, T } from "@/core/ui";
@@ -37,7 +37,7 @@ export default function Face() {
           <Card style={{ gap: space.m }}><T>{t("face_why")}</T><T>{t("face_tips")}</T><Check label={t("face_agree")} value={agree} onChange={setAgree} /></Card>
         </>
       )}
-      {step === "photo" && <View style={{ gap: space.m }}><Problem error={send.error} /><Selfie key={send.failureCount + send.submittedAt} note={send.isPending ? t("sending") : undefined} onPhoto={(uri) => send.mutate(uri)} /></View>}
+      {step === "photo" && <View style={{ gap: space.m }}><Problem error={send.error} /><Selfie key={send.failureCount + send.submittedAt} note={send.isPending ? t("sending") : undefined} onPhoto={(uri) => send.mutate(uri, { onSettled: () => dropCache(uri) })} /></View>}
       {step === "done" && <Banner tone="good" icon="check" title={t("face_sent")} />}
       {step === "remove" && <T>{t("face_remove_help")}</T>}
     </Screen>

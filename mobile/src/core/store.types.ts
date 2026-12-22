@@ -13,6 +13,8 @@ export interface Store {
   mark(id: string, state: PunchState, code: string | null): Promise<void>;
   tried(id: string): Promise<void>;
   photoGone(id: string): Promise<void>;
+  /** The names of all photos that a punch still has. */
+  photos(): Promise<string[]>;
   tidy(before: string): Promise<void>;
   get(key: string): Promise<string | null>;
   set(key: string, value: string | null): Promise<void>;

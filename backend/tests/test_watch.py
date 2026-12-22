@@ -62,10 +62,39 @@ async def test_phones_without_a_number_are_not_one_phone(world):
     assert await hints(world) == []
 
 
-async def test_refused_often(world):
+async def refused(person, code="outside_site", **more) -> int:
+    body = {"client_event_id": str(uuid.uuid4()), "kind": "in", "code": code, "distance_m": 900}
+    return (await person.post("/punches/refused", json=body | more)).status_code
+
+
+async def test_outside_is_counted_in_days(world):
     for i in range(5):
-        assert [h[0] for h in await hints(world)] == [], i
-        assert (await world.worker.punch(lat=10.0))["code"] == "outside_site"
+        assert await hints(world) == [], i
+        for _ in range(4):  # early and impatient is not suspicious
+            assert await refused(world.worker) == 204
+        later(days=1)
+    assert await hints(world) == [("outside_often", ["W1"], 5)]
+
+
+async def test_refused_by_the_phone_never_makes_a_punch(world):
+    assert await refused(world.worker, "fake_location") == 204
+    assert await hints(world) == [("fake_location", ["W1"], 1)]
+    r = await world.hr.get("/hints")
+    assert r.json()["items"][0]["last"] == "2026-12-16"
+    assert (await world.worker.get("/attendance/me/now")).json()["punches"] == []
+    assert await refused(world.worker, "face_mismatch") == 422
+    assert await refused(world.hr) == 403  # signed in on the website
+    codes = [await refused(world.worker) for _ in range(31)]
+    assert codes[-1] == 429
+
+
+async def test_wrong_face_often(world):
+    for _ in range(5):
+        await run(
+            "INSERT INTO punch_attempts (client_event_id, employee_id, kind, code, created_at)"
+            " VALUES (gen_random_uuid(), :p, 'in', 'face_mismatch', '2026-12-16 03:35+00')",
+            p=world.worker.id,
+        )
     assert await hints(world) == [("refused_often", ["W1"], 5)]
 
 
@@ -77,8 +106,7 @@ async def test_weak_gps_is_not_suspicious(world):
 
 async def test_same_spot(world):
     await work(world.worker, 5, lat=SITE[0])
-    kinds = await hints(world)
-    assert kinds and all(k == ("same_spot", ["W1"], 5) for k in kinds)
+    assert await hints(world) == [("same_spot", ["W1"], 5)]  # in and out: still one line
 
 
 async def test_fake_location_and_clock(world):

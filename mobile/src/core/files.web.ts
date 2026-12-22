@@ -11,6 +11,8 @@ export async function keepPhoto(uri: string, id: string): Promise<string> {
   return id;
 }
 export const dropPhoto = (name: string) => localStorage.removeItem(key(name));
+export const dropCache = (..._: (string | null | undefined)[]) => {};
+export const sweep = (_: Set<string>) => {};
 export async function attach(form: FormData, field: string, name: string): Promise<boolean> {
   const uri = localStorage.getItem(key(name));
   if (!uri) return false;

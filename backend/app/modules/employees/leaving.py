@@ -21,6 +21,7 @@ async def leave(db: AsyncSession, me: Me, employee_id: uuid.UUID, left_on: date 
     from app.modules.faces import service as faces
     from app.modules.identity import roles
     from app.modules.identity import service as identity
+    from app.modules.leave import service as leaves
 
     if employee_id == me.id:
         raise bad("own_request", "You can't end your own employment here. Ask another person.")
@@ -73,6 +74,8 @@ async def leave(db: AsyncSession, me: Me, employee_id: uuid.UUID, left_on: date 
         min(ends),
         max(ends) if len(ends) > 1 else None,
     )
+    if left_on:
+        await leaves.end_with(db, me, person.id, left_on)
     if back:
         await _work_again(db, person.id)
     audit.record(

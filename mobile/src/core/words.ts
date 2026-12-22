@@ -71,7 +71,7 @@ const W = {
   m_correction_new: ["{name} asks for a correction", "{name} ने सुधार माँगा है"], m_correction_decided_approved: ["Your correction for {day} was approved", "{day} का आपका सुधार मंज़ूर हुआ"], m_correction_decided_rejected: ["Your correction for {day} was rejected", "{day} का आपका सुधार नामंज़ूर हुआ"],
   m_face_new: ["{name} added a face photo. Please check it", "{name} ने चेहरे की फ़ोटो जोड़ी है। कृपया जाँचें"], m_face_decided_approved: ["Your face photo was approved", "आपकी चेहरे की फ़ोटो मंज़ूर हुई"], m_face_decided_rejected: ["Your face photo was not accepted. Please take a new one", "आपकी चेहरे की फ़ोटो स्वीकार नहीं हुई। कृपया नई लें"], m_device_new: ["{name} signed in on another phone", "{name} ने दूसरे फ़ोन पर साइन इन किया"],
   m_leave_new: ["{name} asks for leave, {dates}", "{name} ने छुट्टी माँगी है, {dates}"], m_leave_decided_approved: ["Your leave {dates} is approved", "आपकी छुट्टी {dates} मंज़ूर हुई"], m_leave_decided_rejected: ["Your leave {dates} was rejected", "आपकी छुट्टी {dates} नामंज़ूर हुई"], m_leave_decided_to_hr: ["Your supervisor agreed to your leave {dates}. HR decides next", "सुपरवाइज़र आपकी छुट्टी {dates} पर सहमत हैं। अब HR फ़ैसला करेगा"], m_leave_decided_cancelled: ["Your leave {dates} was taken back", "आपकी छुट्टी {dates} वापस ली गई"], m_leave_decided_kept: ["Your leave {dates} was not taken back", "आपकी छुट्टी {dates} वापस नहीं ली गई"],
-  s_on_leave: ["On leave", "छुट्टी पर"], s_half_leave: ["Half day leave", "आधे दिन की छुट्टी"], f_unpaid_leave: ["Unpaid", "बिना वेतन"], f_punched_on_leave: ["Worked on a leave day", "छुट्टी के दिन काम किया"],
+  s_on_leave: ["On leave", "छुट्टी पर"], s_half_leave: ["Half day leave", "आधे दिन की छुट्टी"], f_leave_not_counted: ["This leave day was not taken from the balance", "छुट्टी का यह दिन बैलेंस से नहीं कटा"], f_turn_needed: ["Second photo missing or unclear", "दूसरी फ़ोटो नहीं है या साफ़ नहीं है"], f_not_turned: ["The head was not turned", "सिर घुमाया नहीं गया"], f_face_mismatch: ["The face looks different", "चेहरा अलग लगता है"], f_unpaid_leave: ["Unpaid", "बिना वेतन"], f_punched_on_leave: ["Worked on a leave day", "छुट्टी के दिन काम किया"],
   // More
   language: ["Language", "भाषा"], messages: ["Messages", "संदेश"], no_messages: ["No messages yet", "अभी कोई संदेश नहीं"], sign_out: ["Sign out", "साइन आउट"], sign_out_sure: ["Sign out on this phone?", "इस फ़ोन से साइन आउट करें?"], sign_out_waiting: ["{n} punches are not sent yet. They stay on this phone until you sign in here again.", "{n} पंच अभी नहीं भेजे गए। जब तक आप यहाँ फिर साइन इन नहीं करते, वे इसी फ़ोन में रहेंगे।"],
   site: ["Site", "साइट"], shift: ["Shift", "शिफ़्ट"], version: ["Version {v}", "वर्शन {v}"],
@@ -96,6 +96,8 @@ export function useWords() {
     lang, setLang, t,
     /** Words for a server code: the reason first, then a flag, then the general text. */
     why: (code: string) => (has(`e_${code}`) ? t(`e_${code}` as Word) : has(`f_${code}`) ? t(`f_${code}` as Word) : t("e_unknown")),
+    /** What a mark on a punch means for whoever looks at it. `why` tells the person what to do. */
+    flag: (code: string) => (has(`f_${code}`) ? t(`f_${code}` as Word) : has(`e_${code}`) ? t(`e_${code}` as Word) : t("e_unknown")),
     status: (s: string) => (has(`s_${s}`) ? t(`s_${s}` as Word) : s),
     ...formats(lang),
   };

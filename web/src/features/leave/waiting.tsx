@@ -53,7 +53,7 @@ function Decide({ r, short, standIn }: { r: LeaveRequest; short: number; standIn
   const [asking, setAsking] = useState<"yes" | "no" | null>(null);
   const [note, setNote] = useState("");
   const [extra, setExtra] = useState("");
-  const send = useSend((approve: boolean) => call("POST", `/leave/requests/${r.id}/decision`, { approve, note, extra_as: approve && extra ? extra : null }), () => setAsking(null));
+  const send = useSend((approve: boolean) => call("POST", `/leave/requests/${r.id}/decision`, { approve, note, step: r.cancel_from ? "cancel" : r.state, extra_as: approve && extra ? extra : null }), () => setAsking(null));
   const question = short > 0 || standIn;
   const no = asking === "no";
   return (

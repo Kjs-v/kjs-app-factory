@@ -1523,6 +1523,22 @@
       "maxLength": 300,
       "title": "Note",
       "type": "string"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "enum": [
+         "manager",
+         "hr",
+         "cancel"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step"
      }
     },
     "required": [
@@ -2787,6 +2803,52 @@
      "refresh_token"
     ],
     "title": "RefreshIn",
+    "type": "object"
+   },
+   "RefusedIn": {
+    "description": "The phone refused by itself, before the selfie. Only written down; it never makes a punch.",
+    "properties": {
+     "client_event_id": {
+      "format": "uuid",
+      "title": "Client Event Id",
+      "type": "string"
+     },
+     "code": {
+      "enum": [
+       "outside_site",
+       "fake_location"
+      ],
+      "title": "Code",
+      "type": "string"
+     },
+     "distance_m": {
+      "anyOf": [
+       {
+        "maximum": 30000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance M"
+     },
+     "kind": {
+      "enum": [
+       "in",
+       "out"
+      ],
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "client_event_id",
+     "kind",
+     "code"
+    ],
+    "title": "RefusedIn",
     "type": "object"
    },
    "ReportIn": {
@@ -7113,6 +7175,38 @@
      }
     },
     "summary": "Refused",
+    "tags": [
+     "attendance"
+    ]
+   },
+   "post": {
+    "operationId": "note_refused_v1_punches_refused_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefusedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Note Refused",
     "tags": [
      "attendance"
     ]

@@ -1,7 +1,8 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, useWindowDimensions, View } from "react-native";
+import { dropCache } from "@/core/files";
 import { color, space } from "@/core/theme";
 import { Banner, Button, Icon, T } from "@/core/ui";
 import { useWords } from "@/core/words";
@@ -16,6 +17,8 @@ export function Selfie({ onPhoto, note, turn = false }: { onPhoto: (uri: string,
   const [busy, setBusy] = useState(false);
   const [first, setFirst] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const kept = useRef<string | null>(null);
+  useEffect(() => () => dropCache(kept.current), []); // cancelled after the first photo
   const { width, height } = useWindowDimensions();
   const frame = Math.min(width - space.m * 2, 420, height * (height < 700 ? 0.36 : 0.5)); // on a small phone the button must stay in view
 
@@ -28,10 +31,15 @@ export function Selfie({ onPhoto, note, turn = false }: { onPhoto: (uri: string,
       // The long side 720 is enough to match a face, and about 100 KB on a slow network
       const context = ImageManipulator.manipulate(shot.uri).resize(shot.height >= shot.width ? { height: 720 } : { width: 720 });
       const small = await (await context.renderAsync()).saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
+      dropCache(shot.uri);
       if (turn && !first) {
+        kept.current = small.uri;
         setFirst(small.uri);
         setBusy(false);
-      } else onPhoto(first ?? small.uri, first ? small.uri : null);
+      } else {
+        kept.current = null; // whoever gets the photos deletes them
+        onPhoto(first ?? small.uri, first ? small.uri : null);
+      }
     } catch {
       setFailed(true);
       setBusy(false);

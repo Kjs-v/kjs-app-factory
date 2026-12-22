@@ -1016,7 +1016,8 @@ export interface paths {
         /** Refused */
         get: operations["refused_v1_punches_refused_get"];
         put?: never;
-        post?: never;
+        /** Note Refused */
+        post: operations["note_refused_v1_punches_refused_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1853,6 +1854,8 @@ export interface components {
              * @default
              */
             note: string;
+            /** Step */
+            step?: ("manager" | "hr" | "cancel") | null;
         };
         /** LeaveIn */
         LeaveIn: {
@@ -2331,6 +2334,29 @@ export interface components {
         RefreshIn: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /**
+         * RefusedIn
+         * @description The phone refused by itself, before the selfie. Only written down; it never makes a punch.
+         */
+        RefusedIn: {
+            /**
+             * Client Event Id
+             * Format: uuid
+             */
+            client_event_id: string;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "outside_site" | "fake_location";
+            /** Distance M */
+            distance_m?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "in" | "out";
         };
         /** ReportIn */
         ReportIn: {
@@ -4854,6 +4880,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Page_AttemptOut_"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    note_refused_v1_punches_refused_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefusedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

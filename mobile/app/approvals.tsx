@@ -10,12 +10,12 @@ import { useWords, type Word } from "@/core/words";
 import { PrivatePhoto } from "@/features/team/photo";
 import { useMe } from "@/features/session/session";
 
-const TABS: { key: Word; need: string }[] = [{ key: "punches", need: "punches.review" }, { key: "corrections", need: "corrections.decide" }, { key: "leave", need: "leave.decide" }, { key: "faces", need: "faces.review" }];
+const TABS: { key: Word; need: string[] }[] = [{ key: "punches", need: ["punches.review"] }, { key: "corrections", need: ["corrections.decide"] }, { key: "leave", need: ["leave.decide", "leave.approve_hr"] }, { key: "faces", need: ["faces.review"] }];
 
 export default function Approvals() {
   const { t } = useWords();
   const me = useMe();
-  const tabs = TABS.filter((x) => me.permissions.includes(x.need));
+  const tabs = TABS.filter((x) => x.need.some((p) => me.permissions.includes(p)));
   const [tab, setTab] = useState<Word | undefined>(tabs[0]?.key);
   return (
     <Screen edges={["top", "bottom"]} footer={<Button label={t("close")} onPress={() => router.back()} />}>
@@ -25,11 +25,11 @@ export default function Approvals() {
     </Screen>
   );
 }
-function Decide({ path, short = 0 }: { path: string; short?: number }) {
+function Decide({ path, short = 0, body }: { path: string; short?: number; body?: object }) {
   const { t } = useWords();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
-  const send = useSend((answer: boolean | "unpaid" | "advance") => call("POST", path, { approve: !!answer, note: answer ? "" : note, ...(typeof answer === "string" ? { extra_as: answer } : {}) }));
+  const send = useSend((answer: boolean | "unpaid" | "advance") => call("POST", path, { ...body, approve: !!answer, note: answer ? "" : note, ...(typeof answer === "string" ? { extra_as: answer } : {}) }));
   return (
     <>
       <Problem error={send.error} />
@@ -51,7 +51,7 @@ function Punches() {
     <Card key={r.punch.id}>
       <T size="large" bold>{r.name}</T><T soft>{r.employee_code}{r.site_name ? `, ${r.site_name}` : ""}</T>
       <T>{w.t(r.punch.kind === "in" ? "punch_in" : "punch_out")} {w.time(r.punch.at)}, {w.day(r.punch.day)}</T>
-      <Row>{r.punch.flags.map((f) => <Tag key={f} tone="wait">{w.why(f)}</Tag>)}</Row>
+      <Row>{r.punch.flags.map((f) => <Tag key={f} tone="wait">{w.flag(f)}</Tag>)}</Row>
       {r.punch.distance_m !== null && <T soft>{w.t("m_away", { n: r.punch.distance_m })}</T>}
       {r.has_photo && <PrivatePhoto path={`/punches/${r.punch.id}/photo`} who={r.name} />}
       <Decide path={`/punches/${r.punch.id}/decision`} />
@@ -78,7 +78,7 @@ function Leaves() {
       <T bold>{w.days(r.start_day, r.end_day)}</T><T>{r.type_name}, {w.t("n_days", { n: r.days })}{r.half ? `, ${w.t(r.half === "first" ? "half_first" : "half_second")}` : ""}</T>
       {r.cancel_from ? <T bold>{w.t("wants_back", { day: w.day(r.cancel_from) })}</T> : null}
       {r.available != null && <T soft>{w.t("balance_is", { n: r.available })}</T>}<T>{r.reason}</T>
-      <Decide path={`/leave/requests/${r.id}/decision`} short={r.state === "hr" && r.available != null ? Math.max(0, r.days - Math.max(0, r.available)) : 0} />
+      <Decide path={`/leave/requests/${r.id}/decision`} body={{ step: r.cancel_from ? "cancel" : r.state }} short={r.state === "hr" && r.available != null ? Math.max(0, r.days - Math.max(0, r.available)) : 0} />
     </Card>
   ))}</Load><More q={q} /></>;
 }

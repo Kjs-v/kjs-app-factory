@@ -160,17 +160,18 @@ async def rebuild(
         )
     ):
         leaves[r.employee_id].append(r)
-    unpaid = set(
-        (
+    counted = {
+        (person, day): (paid or 0) < part
+        for person, day, paid, part in (
             await db.execute(
-                select(LeaveDay.employee_id, LeaveDay.day).where(
+                select(LeaveDay.employee_id, LeaveDay.day, LeaveDay.paid, LeaveDay.part).where(
                     LeaveDay.employee_id.in_(ids),
                     LeaveDay.day.between(start, end),
-                    LeaveDay.paid < LeaveDay.part,
+                    LeaveDay.paid.is_not(None),
                 )
             )
         ).all()
-    )
+    }
     saved = {
         (d.employee_id, d.day): d
         for d in await db.scalars(
@@ -208,7 +209,9 @@ async def rebuild(
                 correction=corrections.get((person, day)),
                 duplicate_seconds=rule["attendance.duplicate_seconds"],
                 holiday=(day, None) in holidays or (work is not None and (day, work.site_id) in holidays),
-                leave=LeaveFact(leave.half, (person, day) in unpaid) if leave else None,
+                leave=LeaveFact(leave.half, counted.get((person, day), False), (person, day) in counted)
+                if leave
+                else None,
                 max_shift_hours=rule["attendance.max_shift_hours"],
                 late_after_minutes=rule["attendance.late_after_minutes"],
             )

@@ -2,7 +2,7 @@
 
 Attendance for about 2,000 people: a phone app for Android and iPhone, a website for HR and supervisors, and one backend.
 
-People can punch only inside the circle that the admin draws for their site, and only with their own face. Without network, the punch waits on the phone.
+People can punch only inside the circle that the admin draws for their site, and only with their own face. Without network, the punch waits on the phone. People ask for leave in the app; the supervisor and then HR decide. The phone app speaks English, Hindi and Telugu.
 
 ## Try it on this computer
 

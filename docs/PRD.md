@@ -32,7 +32,7 @@ Read next: `docs/ARCHITECTURE.md` (how it is built), `docs/DECISIONS.md` (what y
 
 ## 3. Not in version 1
 
-Leave, payroll, searching for a person by face, live or background location tracking, chat, tasks, expenses, site reports, offline work on the HR web dashboard, languages other than English and Hindi.
+Payroll, searching for a person by face, live or background location tracking, chat, tasks, expenses, site reports, offline work on the HR web dashboard, a website in other languages than English. (Leave, Telugu, the head turn and the page "Look closer" were added on 23 Dec 2026: decisions 14 to 17.)
 
 Say no to these until version 1 is stable. Section 11 has the order for later.
 

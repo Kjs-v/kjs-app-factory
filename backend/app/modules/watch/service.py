@@ -42,21 +42,39 @@ async def shared_phone(db: AsyncSession, since: date) -> list[Hint]:
     return [_hint("shared_phone", people, n, last) for _, last, n, people in (await db.execute(used)).all()]
 
 
-async def refused_often(db: AsyncSession, since: date) -> list[Hint]:
+def _attempts(since: date, codes: list[str]):
     begin = datetime.combine(since, time(0), clock.INDIA)
-    day = cast(func.timezone("Asia/Kolkata", func.max(PunchAttempt.created_at)), Date)
+    return PunchAttempt.created_at >= begin, PunchAttempt.code.in_(codes)
+
+
+TRY_DAY = cast(func.timezone("Asia/Kolkata", PunchAttempt.created_at), Date)
+
+
+async def refused_often(db: AsyncSession, since: date) -> list[Hint]:
+    """Another face, or a head that never turns."""
     q = (
-        select(PunchAttempt.employee_id, func.count(), day)
-        .where(
-            PunchAttempt.created_at >= begin,
-            PunchAttempt.code.in_(["face_mismatch", "outside_site", "fake_location", "not_turned"]),
-        )
+        select(PunchAttempt.employee_id, func.count(), func.max(TRY_DAY))
+        .where(*_attempts(since, ["face_mismatch", "not_turned"]))
         .group_by(PunchAttempt.employee_id)
         .having(func.count() >= MANY)
         .order_by(func.count().desc())
         .limit(TOP)
     )
     return [_hint("refused_often", [p], n, last) for p, n, last in (await db.execute(q)).all()]
+
+
+async def outside_often(db: AsyncSession, since: date) -> list[Hint]:
+    """Counted in days: whoever is a little early presses the button more than once."""
+    n_days = func.count(TRY_DAY.distinct())
+    q = (
+        select(PunchAttempt.employee_id, n_days, func.max(TRY_DAY))
+        .where(*_attempts(since, ["outside_site"]))
+        .group_by(PunchAttempt.employee_id)
+        .having(n_days >= MANY)
+        .order_by(n_days.desc())
+        .limit(TOP)
+    )
+    return [_hint("outside_often", [p], n, last) for p, n, last in (await db.execute(q)).all()]
 
 
 async def _flagged(db: AsyncSession, since: date, flag: str, least: int) -> list[Hint]:
@@ -72,7 +90,19 @@ async def _flagged(db: AsyncSession, since: date, flag: str, least: int) -> list
 
 
 async def fake_location(db: AsyncSession, since: date) -> list[Hint]:
-    return await _flagged(db, since, "fake_location", 1)
+    """Accepted and marked, or refused."""
+    found = {h.people[0].id: h for h in await _flagged(db, since, "fake_location", 1)}
+    q = (
+        select(PunchAttempt.employee_id, func.count(), func.max(TRY_DAY))
+        .where(*_attempts(since, ["fake_location"]))
+        .group_by(PunchAttempt.employee_id)
+        .order_by(func.count().desc())
+        .limit(TOP)
+    )
+    for person, n, last in (await db.execute(q)).all():
+        hint = found.setdefault(person, _hint("fake_location", [person], 0, last))
+        hint.count, hint.last = hint.count + n, max(hint.last, last)
+    return sorted(found.values(), key=lambda h: -h.count)
 
 
 async def clock_changed(db: AsyncSession, since: date) -> list[Hint]:
@@ -81,14 +111,20 @@ async def clock_changed(db: AsyncSession, since: date) -> list[Hint]:
 
 async def same_spot(db: AsyncSession, since: date) -> list[Hint]:
     """Real GPS is never exactly the same (to 10 cm) on many days. A made-up place is."""
-    days = func.count(Punch.work_day.distinct())
-    q = (
-        select(Punch.employee_id, days, func.max(Punch.work_day))
+    n_days = func.count(Punch.work_day.distinct())
+    spots = (
+        select(Punch.employee_id, n_days.label("days"), func.max(Punch.work_day).label("last"))
         .join(PunchLocation, PunchLocation.punch_id == Punch.id)
         .where(Punch.work_day >= since)
         .group_by(Punch.employee_id, PunchLocation.lat, PunchLocation.lng)
-        .having(days >= MANY)
-        .order_by(days.desc())
+        .having(n_days >= MANY)
+        .subquery()
+    )
+    most = func.max(spots.c.days)
+    q = (
+        select(spots.c.employee_id, most, func.max(spots.c.last))
+        .group_by(spots.c.employee_id)
+        .order_by(most.desc())
         .limit(TOP)
     )
     return [_hint("same_spot", [p], n, last) for p, n, last in (await db.execute(q)).all()]
@@ -120,7 +156,16 @@ async def face_close(db: AsyncSession, since: date) -> list[Hint]:
     return [_hint("face_close", [p], n, last) for p, n, last in (await db.execute(q)).all()]
 
 
-ALL = (shared_phone, fake_location, same_spot, refused_often, face_close, clock_changed, assisted_often)
+ALL = (
+    shared_phone,
+    fake_location,
+    same_spot,
+    refused_often,
+    outside_often,
+    face_close,
+    clock_changed,
+    assisted_often,
+)
 
 
 def _hint(kind: str, people: Sequence[uuid.UUID], count: int, last: date, by: Any = None) -> Hint:

@@ -3,7 +3,7 @@ import { randomUUID } from "expo-crypto";
 import type { PunchAnswer } from "@api";
 import { ApiError, call, signedInAs } from "@/core/api";
 import { jumped, reading, runs } from "@/core/clock";
-import { attach, dropPhoto, keepPhoto } from "@/core/files";
+import { attach, dropCache, dropPhoto, keepPhoto, sweep } from "@/core/files";
 import type { Place } from "@/core/geo";
 import { store } from "@/core/store";
 import type { PunchRow } from "@/core/store.types";
@@ -17,17 +17,21 @@ export const tell = () => listeners.forEach((f) => f());
 
 export async function savePunch(p: NewPunch): Promise<string> {
   const id = randomUUID();
-  const photo = p.photo ? await keepPhoto(p.photo, id) : null;
-  const turned = p.turned ? await keepPhoto(p.turned, `${id}-turned`) : null;
-  const body = JSON.stringify({
-    client_event_id: id, offline: p.offline ?? false, employee_id: p.employeeId, clock_changed: await jumped(), clock: await reading(), kind: p.kind, captured_at: p.at.toISOString(), lat: p.place?.lat ?? null, lng: p.place?.lng ?? null,
-    accuracy_m: p.place?.accuracy_m ?? null, fake_location: p.place?.fake ?? false,
-  });
+  const names = { photo: p.photo ? `${id}.jpg` : null, turned: p.turned ? `${id}-turned.jpg` : null };
   try {
+    const photo = p.photo ? await keepPhoto(p.photo, id) : null;
+    const turned = p.turned ? await keepPhoto(p.turned, `${id}-turned`) : null;
+    const body = JSON.stringify({
+      client_event_id: id, offline: p.offline ?? false, employee_id: p.employeeId, clock_changed: await jumped(), clock: await reading(), kind: p.kind, captured_at: p.at.toISOString(), lat: p.place?.lat ?? null, lng: p.place?.lng ?? null,
+      accuracy_m: p.place?.accuracy_m ?? null, fake_location: p.place?.fake ?? false,
+    });
     await store.add({ id, employee_id: p.employeeId, kind: p.kind, captured_at: p.at.toISOString(), body, photo, turned });
   } catch (e) {
-    for (const f of [photo, turned]) if (f) dropPhoto(f);
+    // Also a half-written file, when the phone is full
+    for (const f of [names.photo, names.turned]) if (f) dropPhoto(f);
     throw e;
+  } finally {
+    dropCache(p.photo, p.turned);
   }
   tell();
   return id;
@@ -97,4 +101,7 @@ export async function seen(id: string, code: string | null = null) {
 }
 
 export const waitingCount = async (employeeId: string) => (await store.waiting(employeeId)).length;
-export const tidy = () => store.tidy(new Date(Date.now() - 30 * 86400_000).toISOString());
+export async function tidy() {
+  await store.tidy(new Date(Date.now() - 30 * 86400_000).toISOString());
+  sweep(new Set(await store.photos()));
+}

@@ -477,6 +477,126 @@ async def test_automatic_days(world, kinds, db):
     assert await total(world.worker) == D("3.5") + 5 * D("1.5")
 
 
+async def el_type(world, **more) -> tuple[str, dict]:
+    body = {
+        "code": "EL",
+        "name": "Earned",
+        "credit_every": "month",
+        "credit_days": 1,
+        "credit_from": "2026-11-01",
+    }
+    body |= more
+    r = await world.hr.post("/leave/types", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()["id"], body
+
+
+async def credits(person, type_id) -> Decimal:
+    async with SessionLocal() as s:
+        await balances.run_credits(s)
+        return await balances.balance(s, person.id, uuid.UUID(type_id))
+
+
+async def test_new_rhythm_never_credits_twice(world, kinds):
+    id_, body = await el_type(world)
+    assert await credits(world.worker, id_) == 2
+    yearly = body | {"credit_every": "year", "credit_days": 12}
+    put = world.hr.put
+    for start in ("2026-11-01", "2026-12-01", "2026-12-31"):
+        r = await put(f"/leave/types/{id_}", json=yearly | {"credit_from": start})
+        assert r.json()["code"] == "credit_twice", start
+    # Also not on a detour over "never"
+    assert (await put(f"/leave/types/{id_}", json=body | {"credit_every": "never"})).status_code == 204
+    assert (await put(f"/leave/types/{id_}", json=yearly)).status_code == 422
+    assert (await put(f"/leave/types/{id_}", json=yearly | {"credit_from": "2027-01-01"})).status_code == 204
+    assert await credits(world.worker, id_) == 2
+    clock.set_for_tests(india(date(2027, 1, 2), 9))
+    assert await credits(world.worker, id_) == 14
+    # And back to months: only after the year that was given
+    assert (await put(f"/leave/types/{id_}", json=body | {"credit_from": "2027-02-01"})).status_code == 422
+    assert (await put(f"/leave/types/{id_}", json=body | {"credit_from": "2028-01-01"})).status_code == 204
+
+
+async def test_months_switched_off_are_not_credited_later(world, kinds):
+    id_, body = await el_type(world)
+    assert await credits(world.worker, id_) == 2
+    assert (await world.hr.put(f"/leave/types/{id_}", json=body | {"active": False})).status_code == 204
+    clock.set_for_tests(india(date(2027, 4, 10), 9))
+    assert (await world.hr.put(f"/leave/types/{id_}", json=body)).json()["code"] == "credit_twice"
+    r = await world.hr.put(f"/leave/types/{id_}", json=body | {"credit_from": "2027-04-01"})
+    assert r.status_code == 204, r.text
+    assert await credits(world.worker, id_) == 3
+    # An ordinary change (the name) still works with the old start date
+    r = await world.hr.put(
+        f"/leave/types/{id_}", json=body | {"credit_from": "2027-04-01", "name": "Earned leave"}
+    )
+    assert r.status_code == 204
+
+
+async def test_leave_already_approved_for_january_does_not_expire(world, kinds, db):
+    await db.execute(update(m.LeaveType).where(m.LeaveType.code == "CL").values(carry_max=5))
+    await db.commit()
+    await give(world, kinds, world.worker, 12)
+    await give(world, kinds, world.nightly, 12)
+    id_ = await ask(world.worker, kinds["CL"], date(2027, 1, 4), date(2027, 1, 13))
+    await decide(world.boss, id_)
+    await decide(world.hr, id_)
+    left = (await cl(world.worker))["balance"]
+    assert 0 < left <= 5
+    clock.set_for_tests(india(date(2027, 1, 2), 9))
+    assert await credits(world.worker, kinds["CL"]) == D(str(left))
+    assert await credits(world.nightly, kinds["CL"]) == 5
+
+
+async def test_leaving_gives_later_leave_back(world, kinds, db):
+    await give(world, kinds, world.worker, 10)
+    monday = date(2026, 12, 21)
+    long = await ask(world.worker, kinds["CL"], monday, monday + timedelta(days=3))
+    await decide(world.boss, long)
+    await decide(world.hr, long)
+    after = await ask(world.worker, kinds["CL"], date(2027, 1, 4), date(2027, 1, 5))
+    await decide(world.boss, after)
+    await decide(world.hr, after)
+    waiting = await ask(world.worker, kinds["CL"], date(2027, 1, 11))
+    assert (await cl(world.worker))["balance"] == 4
+    r = await world.hr.post(
+        f"/employees/{world.worker.id}/leave", json={"left_on": str(monday + timedelta(days=1))}
+    )
+    assert r.status_code == 204, r.text
+    state = dict((await db.execute(select(m.LeaveRequest.id, m.LeaveRequest.state))).all())
+    assert (state[uuid.UUID(long)], state[uuid.UUID(after)], state[uuid.UUID(waiting)]) == (
+        "approved",
+        "cancelled",
+        "cancelled",
+    )
+    assert (await cl(world.worker))["balance"] == 8  # only Monday and Tuesday were used
+    assert (await cl(world.worker))["waiting"] == 0
+
+
+async def test_an_old_screen_cannot_decide_another_step(world, kinds):
+    id_ = await ask(world.worker, kinds["LWP"], TODAY)
+    await decide(world.boss, id_, step="manager")
+    assert await decide(world.hr, id_, code=409, step="manager", note="Boss is away") == "already_decided"
+    await decide(world.hr, id_, step="hr")
+    assert (await world.worker.post(f"/leave/requests/{id_}/cancel", json={})).status_code == 200
+    assert await decide(world.hr, id_, code=409, step="hr") == "already_decided"
+    await decide(world.hr, id_, step="cancel")
+
+
+async def test_a_new_working_day_inside_a_leave_is_marked(world, kinds, db):
+    free = workplace.Holiday(day=TODAY, name="Moved later")
+    db.add(free)
+    await db.commit()
+    id_ = await ask(world.worker, kinds["LWP"], TODAY - timedelta(days=1), TODAY)
+    await decide(world.boss, id_)
+    await decide(world.hr, id_)
+    assert (await world.hr.call("DELETE", f"/holidays/{free.id}")).status_code == 204
+    from app.worker.jobs import run_outbox
+
+    await run_outbox(slow=True)
+    assert await status(world.worker, TODAY) == ("on_leave", ["leave_not_counted"])
+
+
 async def test_type_rules(world, kinds):
     ok = {"code": "EL", "name": "Earned"}
     for bad in (
@@ -507,6 +627,15 @@ async def test_night_shift_and_register(world, kinds, db):
     await decide(world.boss, id_)
     await decide(world.hr, id_)
     assert (await status(world.nightly, TODAY - timedelta(days=1)))[0] == "on_leave"
+    half = await ask(world.worker, kinds["LWP"], TODAY - timedelta(days=1), half="first")
+    worked = await ask(world.worker, kinds["LWP"], TODAY)
+    for x in (half, worked):
+        await decide(world.boss, x)
+        await decide(world.hr, x)
+    clock.set_for_tests(india(TODAY, 9))
+    await world.worker.punch("in")
+    clock.set_for_tests(india(TODAY, 18))
+    await world.worker.punch("out")
     r = await world.hr.post("/reports", json={"month": "2026-12-01"})
     from io import BytesIO
 
@@ -520,6 +649,9 @@ async def test_night_shift_and_register(world, kinds, db):
     line = next(x for x in rows if x[0] == "N1")
     assert line[4 + 14] == "LU"
     assert line[rows[1].index("Unpaid Leave")] == 1
+    # Half a day unpaid; and who came to work on an unpaid day is not deducted
+    line = next(x for x in rows if x[0] == "W1")
+    assert line[rows[1].index("Unpaid Leave")] == 0.5
 
 
 async def test_migration_gave_the_rights(db):

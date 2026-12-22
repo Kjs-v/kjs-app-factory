@@ -44,6 +44,15 @@ class PunchAnswer(BaseModel):
     punch: PunchOut | None = None
 
 
+class RefusedIn(BaseModel):
+    """The phone refused by itself, before the selfie. Only written down; it never makes a punch."""
+
+    client_event_id: uuid.UUID
+    kind: Literal["in", "out"]
+    code: Literal["outside_site", "fake_location"]
+    distance_m: Annotated[int, Field(ge=0, le=30_000_000)] | None = None
+
+
 class AssistIn(BaseModel):
     client_event_id: uuid.UUID
     employee_id: uuid.UUID

@@ -50,6 +50,10 @@ export const store: Store = {
   async photoGone(id) {
     await (await db()).runAsync("UPDATE punches SET photo = NULL, turned = NULL WHERE id = ?", [id]);
   },
+  async photos() {
+    const rows = await (await db()).getAllAsync<{ photo: string | null; turned: string | null }>("SELECT photo, turned FROM punches WHERE photo IS NOT NULL OR turned IS NOT NULL");
+    return rows.flatMap((r) => [r.photo, r.turned]).filter((x) => x !== null);
+  },
   async tidy(before) {
     // Answered punches stay 30 days, so they can be sent again if the server ever has to be restored
     await (await db()).runAsync("DELETE FROM punches WHERE state <> 'waiting' AND sent_at < ?", [before]);

@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Linking, View } from "react-native";
-import { reachable } from "@/core/api";
+import { call, reachable } from "@/core/api";
 import { check, type Place } from "@/core/geo";
 import { client } from "@/core/query";
 import { color, space } from "@/core/theme";
@@ -12,7 +12,8 @@ import { setLast } from "@/features/punch/last";
 import { readPlace, type Reading } from "@/features/punch/location";
 import { savePunch, sendNow } from "@/features/punch/queue";
 import { Selfie } from "@/features/punch/selfie";
-import { useMe } from "@/features/session/session";
+import { useMe, useSession } from "@/features/session/session";
+import { randomUUID } from "expo-crypto";
 
 type Step =
   | { at: "place" } | { at: "selfie"; place: Place | null; offline: boolean } | { at: "sending" }
@@ -24,6 +25,7 @@ export default function PunchScreen() {
   const params = useLocalSearchParams<{ kind: string }>();
   const kind = params.kind === "out" ? "out" : "in";
   const me = useMe();
+  const { refresh } = useSession();
   const site = me.site;
   const { t, why, time, metres } = useWords();
   const [step, setStep] = useState<Step>({ at: "place" });
@@ -47,12 +49,14 @@ export default function PunchScreen() {
     working.current = false;
     if (r.state !== "refused") await setLast({ employee: me.id, kind, at: r.state === "sent" ? (r.answer.punch?.at ?? at.toISOString()) : at.toISOString() }).catch(() => {});
     void client.invalidateQueries();
+    // HR may have changed the rules of the site: "Try again" must use the new ones
+    if (r.state === "refused") await refresh().catch(() => {});
     if (!alive.current) return;
     void Haptics.notificationAsync(r.state === "refused" ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Success).catch(() => {});
     if (r.state === "sent") setStep({ at: "done", time: new Date(r.answer.punch?.at ?? at), review: r.answer.punch?.state === "waiting" });
     else if (r.state === "refused") setStep({ at: "refused", code: r.code, distance: r.distance });
     else setStep({ at: "saved", time: at });
-  }, [kind, me.id]);
+  }, [kind, me.id, refresh]);
 
   const locate = useCallback(async () => {
     if (!site) return setStep({ at: "refused", code: "no_site", distance: null });
@@ -67,12 +71,14 @@ export default function PunchScreen() {
     if (!alive.current) return;
     if (blocked && !offline) {
       const code = found.problem === "no_location" && reading.why === "not_found" ? "weak_gps" : (found.problem ?? "outside_site");
+      // Only told, so that HR can see it. Nothing depends on the answer
+      if (code === "outside_site" || code === "fake_location") void call("POST", "/punches/refused", { client_event_id: randomUUID(), kind, code, distance_m: found.distance === null ? null : Math.round(found.distance) }).catch(() => {});
       return setStep({ at: "refused", code, distance: found.distance, settings: reading.why === "refused" });
     }
     if (site.face_policy === "off") return void finish(reading.place, null, null, offline);
     if (noFace && !offline) return setStep({ at: "refused", code: "face_not_enrolled", distance: null });
     setStep({ at: "selfie", place: reading.place, offline });
-  }, [site, me.face_state, finish]);
+  }, [site, me.face_state, finish, kind]);
 
   useEffect(() => {
     alive.current = true;

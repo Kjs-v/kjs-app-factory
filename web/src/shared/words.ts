@@ -34,6 +34,6 @@ export const FLAG: Record<string, string> = {
   clock_wrong: "Phone clock is wrong", clock_changed: "Phone clock was changed", offline: "Made without network", very_late: "Sent more than 7 days later",
   turn_needed: "Second selfie missing or unclear", not_turned: "Head was not turned", locked_month: "Month was locked", inside: "In now", by_supervisor: "Punched by supervisor", corrected: "Corrected", worked_on_holiday: "Worked on a holiday",
   worked_on_weekly_off: "Worked on a weekly off", punch_rejected: "Punch rejected",
-  unpaid_leave: "Unpaid", punched_on_leave: "Came to work on a leave day",
+  unpaid_leave: "Unpaid", leave_not_counted: "Leave day was not taken from the balance", punched_on_leave: "Came to work on a leave day",
 };
 export const label = (key: string) => FLAG[key] ?? STATUS[key]?.[0] ?? key.replaceAll("_", " ");

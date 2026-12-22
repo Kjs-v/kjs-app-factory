@@ -112,6 +112,9 @@ class LeaveDecisionIn(BaseModel):
     approve: bool
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
     extra_as: Literal["unpaid", "advance"] | None = None
+    step: Literal["manager", "hr", "cancel"] | None = (
+        None  # what the screen showed. Another step now = refused
+    )
 
 
 class Step(BaseModel):

@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
-from sqlalchemy import and_, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,7 @@ from app.modules.audit import service as audit
 from app.modules.employees.models import Assignment, Employee
 from app.modules.identity.access import Grant, Me
 from app.modules.identity.models import EmployeeRole, Role
+from app.modules.leave.models import LeaveDay
 from app.modules.notify import service as notify
 from app.modules.reports.models import ReportRun
 from app.modules.reports.schemas import ReportIn, ReportOut
@@ -151,7 +152,14 @@ async def make(db: AsyncSession, report_id: uuid.UUID) -> None:
             AttendanceDay.day,
             AttendanceDay.status,
             AttendanceDay.worked_minutes,
-            AttendanceDay.flags.contains(["unpaid_leave"]),
+            case(
+                (AttendanceDay.flags.contains(["punched_on_leave"]), 0),  # came to work: the punches count
+                else_=func.coalesce(LeaveDay.part - LeaveDay.paid, 0),
+            ),
+        )
+        .outerjoin(
+            LeaveDay,
+            and_(LeaveDay.employee_id == AttendanceDay.employee_id, LeaveDay.day == AttendanceDay.day),
         )
         .join(Employee, Employee.id == AttendanceDay.employee_id)
         .where(AttendanceDay.day.between(start, end), me.reach("reports.run", Employee.id))
@@ -218,7 +226,9 @@ def _workbook(start: date, end: date, people: list[tuple], marks: dict, made: da
                 cell.fill = fills[letter]
             cells.append(cell)
         count = [
-            sum(1 for s, _, unpaid in mine.values() if (unpaid if t == "unpaid_leave" else s == t))
+            float(sum(unpaid for _, _, unpaid in mine.values()))
+            if t == "unpaid_leave"
+            else sum(1 for s, _, _ in mine.values() if s == t)
             for t in TOTALS
         ]
         hours = round(sum(m for _, m, _ in mine.values()) / 60, 2)

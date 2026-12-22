@@ -14,6 +14,7 @@ export const store: Store = {
   mark: async (id, state, code) => change(id, { state, code, sent_at: new Date().toISOString() }),
   tried: async (id) => change(id, { tries: (all().find((r) => r.id === id)?.tries ?? 0) + 1 }),
   photoGone: async (id) => change(id, { photo: null, turned: null }),
+  photos: async () => all().flatMap((r) => [r.photo, r.turned]).filter((x) => x !== null),
   tidy: async (before) => save(all().filter((r) => r.state === "waiting" || (r.sent_at ?? "") >= before)),
   get: async (k) => localStorage.getItem(`preview.${k}`),
   set: async (k, v) => (v === null ? localStorage.removeItem(`preview.${k}`) : localStorage.setItem(`preview.${k}`, v)),

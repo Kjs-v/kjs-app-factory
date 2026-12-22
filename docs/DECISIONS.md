@@ -48,6 +48,10 @@ Needed by: prompt 03.
 11. **Selfies go through the API**, not straight to R2: the face has to be checked before the answer. About 100 KB each.
 12. **Roles are data**: HR can make new roles from the list of permissions, each with a reach (own, team, site, all). Nobody can give a role stronger than their own.
 13. **Expo SDK 58, not 59**: 59 is not the stable version yet. Oldest phones: Android 7 and iOS 16.4.
+14. **Leave needs two yeses: the supervisor, then HR** (Vineet, 22 Dec 2026). Balances start at 0; old leave is not brought over. Every change of a balance is a row in a ledger, and the balance is their sum. A punch always wins over leave. Days above the balance: HR decides "unpaid" or "advance". Leave in January that was approved before New Year uses up the old days, so those days don't expire. When somebody leaves the company, leave after the last working day is given back.
+15. **Phone app in English (default), Hindi and Telugu** (Vineet, 23 Dec 2026). Messages are stored as facts and put into words on the phone.
+16. **Head turn against printed photos**, switched on per site, off at first (23 Dec 2026). Rejected: a paid liveness service (photos would leave the company, cost per punch), blinking (needs video; weak phones and networks).
+17. **"Look closer" shows hints, never a verdict** (23 Dec 2026). Only for people who may see the whole audit log. Nothing happens to a punch because of a hint.
 
 ## Adding a decision
 Number, date, what, why, what was rejected. Never delete one; write "replaced by Dn".

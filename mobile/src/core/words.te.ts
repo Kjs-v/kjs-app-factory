@@ -67,7 +67,7 @@ export const TE: Record<Word, string> = {
   m_correction_new: "{name} సవరణ అడుగుతున్నారు", m_correction_decided_approved: "{day} కి మీ సవరణ ఆమోదించబడింది", m_correction_decided_rejected: "{day} కి మీ సవరణ తిరస్కరించబడింది",
   m_face_new: "{name} ముఖం ఫోటో జోడించారు. దయచేసి తనిఖీ చేయండి", m_face_decided_approved: "మీ ముఖం ఫోటో ఆమోదించబడింది", m_face_decided_rejected: "మీ ముఖం ఫోటో అంగీకరించబడలేదు. దయచేసి కొత్తది తీయండి", m_device_new: "{name} వేరే ఫోన్‌లో సైన్ ఇన్ చేశారు",
   m_leave_new: "{name} సెలవు అడుగుతున్నారు, {dates}", m_leave_decided_approved: "మీ సెలవు {dates} ఆమోదించబడింది", m_leave_decided_rejected: "మీ సెలవు {dates} తిరస్కరించబడింది", m_leave_decided_to_hr: "మీ సెలవు {dates} కి సూపర్‌వైజర్ అంగీకరించారు. తర్వాత HR నిర్ణయిస్తారు", m_leave_decided_cancelled: "మీ సెలవు {dates} వెనక్కి తీసుకోబడింది", m_leave_decided_kept: "మీ సెలవు {dates} వెనక్కి తీసుకోబడలేదు",
-  s_on_leave: "సెలవులో ఉన్నారు", s_half_leave: "సగం రోజు సెలవు", f_unpaid_leave: "జీతం లేకుండా", f_punched_on_leave: "సెలవు రోజున పని చేశారు",
+  s_on_leave: "సెలవులో ఉన్నారు", s_half_leave: "సగం రోజు సెలవు", f_leave_not_counted: "ఈ సెలవు రోజు బ్యాలెన్స్ నుండి తీసివేయబడలేదు", f_turn_needed: "రెండో ఫోటో లేదు లేదా స్పష్టంగా లేదు", f_not_turned: "తల తిప్పలేదు", f_face_mismatch: "ముఖం వేరుగా కనిపిస్తోంది", f_unpaid_leave: "జీతం లేకుండా", f_punched_on_leave: "సెలవు రోజున పని చేశారు",
   // More
   language: "భాష", messages: "సందేశాలు", no_messages: "ఇంకా సందేశాలు లేవు", sign_out: "సైన్ అవుట్", sign_out_sure: "ఈ ఫోన్‌లో సైన్ అవుట్ చేయాలా?", sign_out_waiting: "{n} పంచ్‌లు ఇంకా పంపలేదు. మీరు మళ్ళీ ఇక్కడ సైన్ ఇన్ చేసే వరకు అవి ఈ ఫోన్‌లోనే ఉంటాయి.",
   site: "సైట్", shift: "షిఫ్ట్", version: "వెర్షన్ {v}",

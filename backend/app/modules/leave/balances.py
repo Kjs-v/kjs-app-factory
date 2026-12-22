@@ -2,8 +2,7 @@
 
 import logging
 import uuid
-from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import and_, case, func, or_, select
@@ -50,6 +49,10 @@ async def save_type(db: AsyncSession, me: Me, type_id: uuid.UUID | None, body: T
         assert body.credit_from is not None
         if body.credit_from < clock.today().replace(month=1, day=1):
             raise bad("past_date", "Automatic days can start in this year at the earliest.")
+    if body.active and body.credit_every != "never":
+        same = before and before["active"] and before["credit_every"] == body.credit_every
+        if not same:
+            await _no_double_credit(db, row.id, body)
     if before and (before["paid"], before["uses_balance"]) != (body.paid, body.uses_balance):
         used = await db.scalar(select(LeaveRequest.id).where(LeaveRequest.type_id == row.id).limit(1))
         if used or await db.scalar(select(LeaveEntry.id).where(LeaveEntry.type_id == row.id).limit(1)):
@@ -62,6 +65,35 @@ async def save_type(db: AsyncSession, me: Me, type_id: uuid.UUID | None, body: T
     await notify.enqueue(db, "leave.credits", {}, f"leave.credits:{uuid.uuid4()}")
     await db.commit()
     return row.id
+
+
+async def _no_double_credit(db: AsyncSession, type_id: uuid.UUID | None, body: TypeIn) -> None:
+    """Automatic days start again, or in another rhythm: not for a time that was already credited or switched off."""
+    key = await db.scalar(
+        select(LeaveEntry.dedupe_key)
+        .where(LeaveEntry.type_id == type_id, LeaveEntry.kind == "credit")
+        .order_by(LeaveEntry.day.desc(), LeaveEntry.id.desc())
+        .limit(1)
+    )
+    if key is None or body.credit_from is None:
+        return
+    _, _, every, period, _ = key.split(":")
+    covered = date.fromisoformat(period)
+    if every != body.credit_every:
+        covered = (
+            covered.replace(year=covered.year + 1)
+            if every == "year"
+            else (covered + timedelta(days=32)).replace(day=1)
+        )
+    earliest = max(covered, periods(body.credit_every, clock.today(), clock.today())[0])
+    if every != body.credit_every:
+        earliest = max(covered, clock.today().replace(day=1))
+    if body.credit_from < earliest:
+        raise bad(
+            "credit_twice",
+            f"People already got automatic days of this type. Start on {earliest:%d %b %Y} or later, "
+            "so nobody gets them twice.",
+        )
 
 
 # ---------- Balances ----------
@@ -176,7 +208,7 @@ async def give(db: AsyncSession, me: Me, body: GiveIn) -> int:
         person = await reachable(db, me, "leave.manage", body.employee_id, not_self=True)
         people = [person.id]
     else:
-        q = select(Employee.id).where(Employee.status != "left", Employee.id != me.id)
+        q = select(Employee.id).where(Employee.status != "left", Employee.id != me.id).order_by(Employee.id)
         if body.site_id:
             q = q.join(Assignment, Assignment.employee_id == Employee.id).where(
                 Assignment.site_id == body.site_id, Assignment.valid.contains(today)
@@ -230,9 +262,9 @@ async def run_credits(db: AsyncSession) -> int:
     today, count = clock.today(), 0
     people = (
         await db.execute(
-            select(Employee.id, Employee.joined_on, Employee.left_on).where(
-                Employee.status != "left", Employee.joined_on <= today
-            )
+            select(Employee.id, Employee.joined_on, Employee.left_on)
+            .where(Employee.status != "left", Employee.joined_on <= today)
+            .order_by(Employee.id)  # one lock order everywhere
         )
     ).all()
     kinds = (await db.scalars(select(LeaveType).where(LeaveType.active, LeaveType.uses_balance))).all()
@@ -277,14 +309,16 @@ async def _add(db: AsyncSession, rows: list[dict]) -> int:
 
 
 async def _expire(db: AsyncSession, t: LeaveType, new_year: date, keep: Decimal) -> int:
-    old: dict[uuid.UUID, Decimal] = defaultdict(lambda: NIL)
+    """Leave in the new year that was approved before counts as taken from the old days."""
+    old_days = LeaveEntry.day < new_year
     q = (
         select(LeaveEntry.employee_id, func.sum(LeaveEntry.days))
-        .where(LeaveEntry.type_id == t.id, LeaveEntry.day < new_year)
+        .where(LeaveEntry.type_id == t.id, or_(old_days, LeaveEntry.kind.in_(("used", "returned"))))
         .group_by(LeaveEntry.employee_id)
         .having(func.sum(LeaveEntry.days) > keep)
+        .order_by(LeaveEntry.employee_id)
     )
-    old.update((await db.execute(q)).all())
+    old = (await db.execute(q)).all()
     return await _add(
         db,
         [
@@ -296,6 +330,6 @@ async def _expire(db: AsyncSession, t: LeaveType, new_year: date, keep: Decimal)
                 "day": new_year.replace(year=new_year.year - 1, month=12, day=31),
                 "dedupe_key": f"expired:{t.id}:{new_year.year}:{person}",
             }
-            for person, total in old.items()
+            for person, total in old
         ],
     )

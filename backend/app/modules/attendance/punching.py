@@ -20,7 +20,7 @@ from app.core.errors import AppError, bad, conflict
 from app.core.storage import get_storage
 from app.modules.attendance import days
 from app.modules.attendance.models import MonthLock, Punch, PunchAttempt, PunchLocation, PunchPhoto
-from app.modules.attendance.schemas import AssistIn, PunchAnswer, PunchIn, PunchOut
+from app.modules.attendance.schemas import AssistIn, PunchAnswer, PunchIn, PunchOut, RefusedIn
 from app.modules.audit import service as audit
 from app.modules.company import settings
 from app.modules.employees import service as employees
@@ -215,6 +215,14 @@ async def _turn(case: Case, front: engine.Reading, turned: bytes | None, block: 
         case.flags.add(problem)
     elif problem:
         case.problem(problem, block)
+
+
+async def note_refusal(db: AsyncSession, me: Me, data: RefusedIn) -> None:
+    if me.device_id is None:
+        raise AppError(403, "phone_only", "Punch from your registered phone.")
+    work = await employees.work_on(db, me.id, await days.work_day(db, me.id, clock.now()))
+    db.add(PunchAttempt(**data.model_dump(), employee_id=me.id, site_id=work.site.id if work else None))
+    await db.commit()
 
 
 async def submit(

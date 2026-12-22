@@ -26,6 +26,7 @@ TIMEOUT = 15
 SAME_TURNED = 0.30  # likeness of the two selfies of one punch. Lower than for the face photo: one is turned
 TURN = 0.20
 NARROW = 0.9
+FURTHER = 0.05
 
 cv2.setNumThreads(1)
 _local = threading.local()
@@ -59,7 +60,9 @@ def _shape(face: np.ndarray) -> tuple[float, float] | None:
 
 def head_turned(front: tuple[float, float], turned: tuple[float, float]) -> bool:
     moved, width = abs(turned[0] - front[0]), turned[1] / front[1]
-    return moved >= TURN and width > 1 - NARROW * moved
+    # One half-turned photo and its mirror image also move the nose, but both are turned equally far
+    further = abs(turned[0]) - abs(front[0]) >= FURTHER
+    return further and moved >= TURN and width > 1 - NARROW * moved
 
 
 def ready() -> bool:

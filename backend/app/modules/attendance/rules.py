@@ -28,6 +28,7 @@ class PunchFact:
 class LeaveFact:
     half: str = ""  # empty = the whole day, else first or second
     unpaid: bool = False
+    counted: bool = True  # False: a working day inside the leave that was not charged
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,8 @@ def calculate(f: DayFacts) -> DayResult | None:
     off = "holiday" if f.holiday else "weekly_off" if f.day.isoweekday() in f.shift.weekly_offs else None
     leave = None if off else f.leave
     paid = ["unpaid_leave"] if leave and leave.unpaid else []
+    if leave and not leave.counted:
+        paid.append("leave_not_counted")  # the shift or a holiday changed after the approval
     if not rows:
         if leave and not leave.half:
             return DayResult("on_leave", flags=paid)
