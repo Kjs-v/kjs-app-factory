@@ -26,7 +26,7 @@
 The Rules were notified in November 2025, and most duties start in May 2027. Sources differ by a day or two on the exact date. This is an engineering list, not legal advice. **A lawyer must confirm it, above all for location and selfies.**
 
 1. Show a plain notice in English and Hindi before the first punch: what, why, how long, who sees it, whom to contact.
-2. Collect the least: location only at a punch, no contacts, no background location, no face templates.
+2. Collect the least: location only at a punch, no contacts, no background location. Face templates only with a clear yes from the person; see `FACE-CHECK.md`. Biometric data needs the lawyer's special attention.
 3. A person can see their own data and ask for a correction.
 4. Delete photos and exact locations on time, with a daily job and a report that it ran.
 5. Know who to call and what to do in a data breach. Write it down before the pilot.

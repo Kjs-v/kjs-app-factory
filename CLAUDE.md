@@ -2,14 +2,14 @@
 
 Attendance app for about 2,000 people: phone app (Expo), HR web (Next.js), backend (FastAPI).
 
-Read first: `PRD.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`. Then the `CLAUDE.md` in the folder you are changing. For past mistakes: `docs/LESSONS.md`.
+Read first: `README.md`, `docs/PRD.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`. Then the `CLAUDE.md` in the folder you are changing. For past mistakes: `docs/LESSONS.md`.
 
 ## Never break these
 
 1. A punch is saved on the phone before the screen says it worked.
 2. Punches and audit rows are never edited or deleted. Corrections are added.
 3. The same punch sent twice is stored once.
-4. A doubtful punch is accepted and marked, never refused.
+4. Place and face follow the site's own rule: refuse (default) or accept and mark. A punch made without network is never refused for its place: it is stored and a supervisor decides. A broken face check never blocks anybody.
 5. Nobody approves their own request.
 6. Every route checks a permission and a scope (own, team, site, all) on the server.
 7. The audit row and the outbox row are saved in the same transaction as the change.
@@ -17,6 +17,7 @@ Read first: `PRD.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`. Then the `CLA
 9. Location is read only at a punch.
 10. The API keeps nothing important in memory or on its own disk.
 11. No codes, tokens, exact locations or photos in logs, Sentry, push text or the audit log.
+12. A face is used only with the person's consent, and is compared only with that person's own photo. See `docs/FACE-CHECK.md`.
 
 ## How to work
 

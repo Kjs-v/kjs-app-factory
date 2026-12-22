@@ -10,7 +10,7 @@ Why it matters: KJS_v1 uses attendance for auto-assign, monitoring, breaks and m
 Needed by: the pilot.
 
 **D2. Is a selfie needed?**
-Default: a setting per site, off for offices and on for sites.
+Answered 22 Dec 2026: yes, and the face must match. Still a setting per site. See decision 10.
 Needed by: prompt 06.
 
 **D3. How do people without email get a code?**
@@ -38,11 +38,16 @@ Needed by: prompt 03.
 1. **New repo, one codebase in three parts** (backend, web, mobile). KJS_v1 is a source of lessons, not of copied code.
 2. **One backend with clear modules**, not microservices. 7 requests a second does not need more.
 3. **Punches are never edited or deleted.** Days are worked out from them.
-4. **A doubtful punch is accepted and marked**, never refused.
+4. **A doubtful punch is accepted and marked**, never refused. Replaced by 9.
 5. **Celery**, not RQ: scheduled work and retries.
 6. **SQLite (`expo-sqlite`)**, not WatermelonDB: we need a small queue, not a synced database.
 7. **Cloudflare R2**, not MinIO. The MinIO community repo is archived, and photos on the app server would fill its disk.
 8. **PostgreSQL 17** in development, CI and production. KJS_v1 already runs 17; it once tested on 16 and ran 17 (its CR36).
+9. **People can punch only inside the circle the admin sets** (22 Dec 2026, asked for by Vineet). Site setting "outside": refuse (default) or review. Punches made without network can't be tried again, so they are stored and wait for a supervisor (`attendance.offline_needs_review`). Refused tries are kept in `punch_attempts` so HR can see a site with a wrong circle. Rejected: refusing offline punches too, because a day of real work would be lost.
+10. **Faces are compared one to one, on our own server** (22 Dec 2026, asked for by Vineet). OpenCV YuNet and SFace: free licences, no photo leaves the company, no cost per punch. The first photo needs a supervisor's approval. Rejected: a cloud face service (sends faces outside, costs per punch), and checking on the phone (a changed app could say yes).
+11. **Selfies go through the API**, not straight to R2: the face has to be checked before the answer. About 100 KB each.
+12. **Roles are data**: HR can make new roles from the list of permissions, each with a reach (own, team, site, all). Nobody can give a role stronger than their own.
+13. **Expo SDK 58, not 59**: 59 is not the stable version yet. Oldest phones: Android 7 and iOS 16.4.
 
 ## Adding a decision
 Number, date, what, why, what was rejected. Never delete one; write "replaced by Dn".

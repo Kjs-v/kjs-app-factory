@@ -58,7 +58,7 @@ A module uses another module only through its `service.py`. A test fails the bui
 5. The phone marks an item sent only after `stored` or `duplicate`. `rejected` is kept and shown; it is never silently dropped. Sent punches stay on the phone for 30 days, in case the server must be restored.
 6. The same UUID with different content is `rejected` and logged. The first one stays.
 7. Retry waits: 5 s, 30 s, 2 min, 10 min, then on app open or when the network returns. Add a random delay so 2,000 phones don't retry together.
-8. The selfie goes separately, straight to R2 with a short-lived upload link. **A failed photo never holds back a punch.**
+8. The selfie goes with the punch, because the face is checked before the answer (decision 11). If the photo store is down, the punch is still saved and marked.
 
 ### Token expiry and shared phones
 1. Expired login never deletes the queue. The employee logs in again and it is sent.

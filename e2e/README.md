@@ -5,3 +5,8 @@ They use the Chrome on this computer and the demo data. Start the API, the worke
     npm install
     npm run web      HR website, http://localhost:3000
     npm run phone    phone app in the browser, http://localhost:8081
+
+The phone test needs the browser build first, in `mobile`:
+
+    set EXPO_PUBLIC_API_URL=http://localhost:8000
+    npx expo export -p web --output-dir dist/web

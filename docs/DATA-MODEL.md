@@ -20,7 +20,7 @@ Ids are UUID, except the outbox and audit log, which use a running number. All t
 1. **roles**: `name`, `permissions`. **employee_roles**: `employee_id`, `role_id`, `scope` (own, team, site, all), `site_id`.
 
 ## Workplace
-1. **sites**: `name`, `code`, `lat`, `lng`, `radius_m`, `selfie_required`, `active`.
+1. **sites**: `name`, `code`, `lat`, `lng`, `radius_m`, `gps_tolerance_m`, `max_accuracy_m`, `outside_policy` (block, review), `face_policy` (off, photo, review, block), `active`.
 2. **shifts**: `name`. **shift_versions**: times, weekly offs and half-day minutes for a date range. A change adds a version; old days keep theirs.
 3. **holidays**: `date`, `name`, `site_id` (empty = all). Unique on date + site, treating empty as a value.
 
@@ -41,3 +41,9 @@ Ids are UUID, except the outbox and audit log, which use a running number. All t
 3. **audit_log** (append-only): `actor_id`, `action`, `entity`, `entity_id`, `before`, `after`, `request_id`. Never holds codes, tokens, photos or exact locations.
 4. **settings**: `key`, `value`, `from_date`, `changed_by`.
 5. **report_runs**: `kind`, `filters`, `state`, `r2_key`, `asked_by`.
+
+## Added while building
+The migration `backend/migrations/sql/0001_initial.sql` is the exact truth. New since the plan:
+1. **face_enrolments**: one approved and one waiting face per person. The template is encrypted with `KJS_DATA_KEY`. Photo and template are deleted when the person takes back consent or leaves.
+2. **punch_attempts**: refused tries, with the reason and distance. Deleted after the time set for locations.
+3. **punches.face_result, face_score**: what the face check said.

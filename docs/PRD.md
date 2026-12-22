@@ -32,7 +32,7 @@ Read next: `docs/ARCHITECTURE.md` (how it is built), `docs/DECISIONS.md` (what y
 
 ## 3. Not in version 1
 
-Leave, payroll, face recognition, live or background location tracking, chat, tasks, expenses, site reports, offline work on the HR web dashboard, languages other than English and Hindi.
+Leave, payroll, searching for a person by face, live or background location tracking, chat, tasks, expenses, site reports, offline work on the HR web dashboard, languages other than English and Hindi.
 
 Say no to these until version 1 is stable. Section 11 has the order for later.
 
@@ -91,8 +91,8 @@ M = must be in version 1. S = should, if time allows.
 2. PUN-2 (M) Each punch stores: time on the phone, time the server got it, location and its accuracy, site match, phone, source (own phone, supervisor, correction).
 3. PUN-3 (M) Works with no network for at least 7 days and 100 punches.
 4. PUN-4 (M) The same punch sent many times is stored once.
-5. PUN-5 (M) Outside the site, weak GPS, location refused, fake location or a changed phone clock: **accept the punch and mark it "Needs review"**. Never block a person at the gate.
-6. PUN-6 (M) Selfie: on or off for each site. A person looks at it; there is no face matching.
+5. PUN-5 (M) Outside the site, weak GPS, location refused, fake location or a changed phone clock: each site chooses: **refuse the punch** (default) or accept it and mark it "Needs review". A refusal says what to do. The supervisor can always punch for a person, so nobody is stuck at the gate. A punch without network is stored and waits for the supervisor. (Changed 22 Dec 2026, decision 9.)
+6. PUN-6 (M) Selfie, for each site: off, photo only, face compared and doubtful ones reviewed, or face must match (default). The face is compared with the person's own approved photo, on our own server. (Changed 22 Dec 2026, decision 10.)
 7. PUN-7 (M) Location is read only at the moment of a punch.
 8. PUN-8 (M) Night shifts: a punch belongs to the day the shift started.
 9. PUN-9 (M) Supervisor punch for a team member, with a reason.
