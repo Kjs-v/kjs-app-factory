@@ -153,8 +153,15 @@ async def make(db: AsyncSession, report_id: uuid.UUID) -> None:
             AttendanceDay.status,
             AttendanceDay.worked_minutes,
             case(
-                (AttendanceDay.flags.contains(["punched_on_leave"]), 0),  # came to work: the punches count
-                else_=func.coalesce(LeaveDay.part - LeaveDay.paid, 0),
+                (
+                    # Not on a holiday that was added later, and not for somebody who came to work
+                    and_(
+                        AttendanceDay.flags.contains(["unpaid_leave"]),
+                        ~AttendanceDay.flags.contains(["punched_on_leave"]),
+                    ),
+                    func.coalesce(LeaveDay.part - LeaveDay.paid, 0),
+                ),
+                else_=0,
             ),
         )
         .outerjoin(

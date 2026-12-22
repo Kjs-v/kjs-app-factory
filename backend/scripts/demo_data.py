@@ -201,12 +201,30 @@ async def main() -> None:
         )
         # The past punches came from phones. These are not active: whoever signs in registers the real one
         phones = {e.id: uuid.uuid4() for e, _, boss in plan if boss}
+        # A few odd cases for the page "Look closer": one phone for two people, a wrong face, often outside
+        shared = {x.id for x in staff[3:5]}
         db.add_all(
-            [
-                identity.Device(id=p, employee_id=e, platform="android", active=False)
-                for e, p in phones.items()
-            ]
+            identity.Device(
+                id=p,
+                employee_id=e,
+                platform="android",
+                active=False,
+                install_id="demo-shared" if e in shared else "",
+            )
+            for e, p in phones.items()
         )
+        for e, code, hours in ((staff[7], "face_mismatch", 2), (staff[10], "outside_site", 24)):
+            db.add_all(
+                attendance.PunchAttempt(
+                    client_event_id=uuid.uuid4(),
+                    employee_id=e.id,
+                    kind="in",
+                    code=code,
+                    distance_m=900 if code == "outside_site" else 40,
+                    created_at=clock.now() - timedelta(hours=hours * i),
+                )
+                for i in range(6)
+            )
         await db.flush()
         rows: list[dict] = []
         for e, at, boss in plan:

@@ -51,7 +51,10 @@ async def save_type(db: AsyncSession, me: Me, type_id: uuid.UUID | None, body: T
             raise bad("past_date", "Automatic days can start in this year at the earliest.")
     if body.active and body.credit_every != "never":
         same = before and before["active"] and before["credit_every"] == body.credit_every
-        if not same:
+        earlier = (
+            before and before["credit_from"] and body.credit_from and body.credit_from < before["credit_from"]
+        )
+        if not same or earlier:
             await _no_double_credit(db, row.id, body)
     if before and (before["paid"], before["uses_balance"]) != (body.paid, body.uses_balance):
         used = await db.scalar(select(LeaveRequest.id).where(LeaveRequest.type_id == row.id).limit(1))

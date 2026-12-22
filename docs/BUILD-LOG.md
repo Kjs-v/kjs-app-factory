@@ -14,6 +14,7 @@
 - [x] Head turn against printed photos, measured
 - [x] "Look closer" page for HR
 - [x] Code review: 16 findings, all fixed except charging a day when the shift changes after the approval (marked for HR, in the backlog)
-- [ ] Final run
+- [x] Second review of the fixes: 2 more findings, fixed
+- [x] Final run from an empty database: 166 backend tests, 46 phone tests, 72 website and 33 phone click checks, all passed; Android and iPhone bundles build
 
 Not possible on this computer: real phones, building the Docker images (too little memory), store builds.

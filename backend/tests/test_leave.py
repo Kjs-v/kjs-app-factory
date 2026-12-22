@@ -14,6 +14,7 @@ from app.core.db import SessionLocal
 from app.models import attendance as t
 from app.models import employees, identity, workplace
 from app.models import leave as m
+from app.modules.attendance import days as attendance_days
 from app.modules.leave import balances
 from app.modules.leave.rules import credit, periods, spread
 from tests.conftest import india
@@ -509,6 +510,9 @@ async def test_new_rhythm_never_credits_twice(world, kinds):
     assert (await put(f"/leave/types/{id_}", json=body | {"credit_every": "never"})).status_code == 204
     assert (await put(f"/leave/types/{id_}", json=yearly)).status_code == 422
     assert (await put(f"/leave/types/{id_}", json=yearly | {"credit_from": "2027-01-01"})).status_code == 204
+    # A second save must not open the door that the first one kept shut
+    r = await put(f"/leave/types/{id_}", json=yearly | {"credit_from": "2026-01-01"})
+    assert r.json()["code"] == "credit_twice"
     assert await credits(world.worker, id_) == 2
     clock.set_for_tests(india(date(2027, 1, 2), 9))
     assert await credits(world.worker, id_) == 14
@@ -526,6 +530,8 @@ async def test_months_switched_off_are_not_credited_later(world, kinds):
     r = await world.hr.put(f"/leave/types/{id_}", json=body | {"credit_from": "2027-04-01"})
     assert r.status_code == 204, r.text
     assert await credits(world.worker, id_) == 3
+    r = await world.hr.put(f"/leave/types/{id_}", json=body | {"credit_from": "2027-01-01"})
+    assert r.json()["code"] == "credit_twice"
     # An ordinary change (the name) still works with the old start date
     r = await world.hr.put(
         f"/leave/types/{id_}", json=body | {"credit_from": "2027-04-01", "name": "Earned leave"}
@@ -636,6 +642,13 @@ async def test_night_shift_and_register(world, kinds, db):
     await world.worker.punch("in")
     clock.set_for_tests(india(TODAY, 18))
     await world.worker.punch("out")
+    later_free = await ask(world.nightly, kinds["LWP"], TODAY - timedelta(days=2))
+    await decide(world.boss, later_free)
+    await decide(world.hr, later_free)
+    db.add(workplace.Holiday(day=TODAY - timedelta(days=2), name="Added later"))
+    await db.commit()
+    async with SessionLocal() as s:
+        await attendance_days.rebuild_all(s, TODAY - timedelta(days=2), TODAY)
     r = await world.hr.post("/reports", json={"month": "2026-12-01"})
     from io import BytesIO
 

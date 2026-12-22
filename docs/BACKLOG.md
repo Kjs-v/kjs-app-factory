@@ -4,7 +4,7 @@ One line each: what, why it can wait, what would make it urgent.
 
 1. Gate tablet (kiosk): the supervisor punch covers it. Urgent if over 10% of a site has no phone.
 2. SMS or WhatsApp codes: activation codes cover it. Urgent if HR spends too long on codes.
-3. Leave, what is left: a photo of a sick note; giving a day back by itself when a holiday is added after the approval (HR can give it by hand); charging a day that became a working day after the approval (today it is only marked "not taken from the balance"); changing the dates of a request (today: take back and ask again).
+3. Leave, what is left: a photo of a sick note; giving a day back by itself when a holiday is added after the approval (HR can give it by hand); charging a day that became a working day after the approval (today it is only marked "not taken from the balance"); giving leave back when a leaving date is taken back; changing the dates of a request (today: take back and ask again).
 4. Payroll export: the Excel register covers it.
 5. Second server for the database: move up after the pilot, before the full roll-out if the budget allows.
 6. Stronger proof that the selfie is a living person: the head turn stops flat prints, not videos or two prepared photos. Urgent if a supervisor finds one. See `FACE-CHECK.md`.

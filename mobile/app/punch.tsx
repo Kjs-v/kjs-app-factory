@@ -50,7 +50,7 @@ export default function PunchScreen() {
     if (r.state !== "refused") await setLast({ employee: me.id, kind, at: r.state === "sent" ? (r.answer.punch?.at ?? at.toISOString()) : at.toISOString() }).catch(() => {});
     void client.invalidateQueries();
     // HR may have changed the rules of the site: "Try again" must use the new ones
-    if (r.state === "refused") await refresh().catch(() => {});
+    if (r.state === "refused") await Promise.race([refresh().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]);
     if (!alive.current) return;
     void Haptics.notificationAsync(r.state === "refused" ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Success).catch(() => {});
     if (r.state === "sent") setStep({ at: "done", time: new Date(r.answer.punch?.at ?? at), review: r.answer.punch?.state === "waiting" });
