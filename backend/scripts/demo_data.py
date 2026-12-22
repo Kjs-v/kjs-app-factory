@@ -11,6 +11,7 @@ import random
 import sys
 import uuid
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import insert, select
@@ -21,8 +22,13 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 from app.core import clock
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.models import attendance, employees, identity, workplace
+from app.core.errors import AppError
+from app.core.permissions import PERMISSIONS
+from app.models import attendance, employees, identity, leave, workplace
 from app.modules.attendance import days
+from app.modules.identity.access import Grant, Me
+from app.modules.leave import balances, service
+from app.modules.leave.schemas import GiveIn, LeaveAskIn, LeaveDecisionIn
 from scripts.bootstrap import roles
 
 FIRST = "Aarav Priya Rohan Neha Vikram Anita Suresh Kavita Imran Fatima Joseph Mary Arjun Deepa Manoj Sunita Rahul Pooja Karan Meena".split()
@@ -33,6 +39,47 @@ SITES = [
     ("YARD", "Storage Yard", "Unnao", 26.547100, 80.487800, 300, "review", "review"),
 ]
 PARTS = ["Production", "Quality", "Stores", "Maintenance", "Office"]
+
+
+def _me(e: employees.Employee) -> Me:
+    grant = Grant(frozenset(PERMISSIONS), "all", None)
+    return Me(e.id, e, uuid.uuid4(), None, [grant])
+
+
+async def _leave(db, hr, workers: list[tuple], today: date) -> int:
+    """Balances for everybody, and a few requests at each step."""
+    kinds = {t.code: t.id for t in (await db.scalars(select(leave.LeaveType))).all()}
+    for code, n in (("CL", 8), ("SL", 6), ("EL", 10)):
+        give = GiveIn(
+            key=uuid.uuid4(), type_id=kinds[code], days=Decimal(n), note="Demo data", everybody=True
+        )
+        await balances.give(db, _me(hr), give)
+    plans = [
+        ("CL", 2, 3, "Family wedding", 0),
+        ("SL", 1, 1, "Doctor's visit", 0),
+        ("EL", 9, 22, "Going to my village", 1),
+        ("CL", 5, 5, "House repair", 1),
+        ("SL", 0, 1, "Fever", 2),
+        ("EL", -2, 2, "Sister's wedding", 2),
+        ("LWP", 0, 0, "Private matter", 2),
+    ]
+    done = 0
+    for (person, boss), (code, a, b, reason, steps) in zip(workers, plans, strict=False):
+        body = LeaveAskIn(
+            type_id=kinds[code],
+            start_day=today + timedelta(days=a),
+            end_day=today + timedelta(days=b),
+            reason=reason,
+        )
+        try:
+            id_ = await service.ask(db, _me(person), body)
+        except AppError:  # a Sunday or a holiday
+            await db.rollback()
+            continue
+        for who in (boss, hr)[:steps]:
+            await service.decide(db, _me(who), id_, LeaveDecisionIn(approve=True, extra_as="unpaid"))
+        done += 1
+    return done
 
 
 async def main() -> None:
@@ -187,6 +234,8 @@ async def main() -> None:
             await db.execute(insert(attendance.Punch), rows[i : i + 2000])
         await db.commit()
         n = await days.rebuild_all(db, today - timedelta(days=a.days), today)
+        asked = await _leave(db, hr, [(e, boss) for e, _, boss in plan if boss is not None], today)
+        print(f"{asked} leave requests")
         print(f"{len(plan)} people, {len(rows)} punches, {n} days")
 
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Correction, Face, ReviewItem, Summary } from "@api";
 import { call, useGet, useList, useMe, useSend } from "@/shared/api";
 import { Area, Button, Dialog, Head, Load, More, Panel, Problem, Tag, useParam } from "@/shared/ui";
+import { WaitingLeave } from "../leave/waiting";
 import { day, label, time, when } from "@/shared/words";
 
 export function Approvals() {
@@ -11,8 +12,9 @@ export function Approvals() {
   const tabs = [
     { key: "punches", text: "Punches", need: "punches.review", n: count?.waiting_punches },
     { key: "corrections", text: "Corrections", need: "corrections.decide", n: count?.waiting_corrections },
+    { key: "leave", text: "Leave", need: "leave.decide", n: count?.waiting_leave },
     { key: "faces", text: "Face photos", need: "faces.review", n: count?.waiting_faces },
-  ].filter((t) => me?.permissions.includes(t.need));
+  ].filter((t) => me?.permissions.includes(t.need) || (t.key === "leave" && me?.permissions.includes("leave.approve_hr")));
   const [tab, setTab] = useParam("tab", tabs[0]?.key ?? "");
   return (
     <>
@@ -22,6 +24,7 @@ export function Approvals() {
       </div>
       {tab === "punches" && <Punches />}
       {tab === "corrections" && <Corrections />}
+      {tab === "leave" && <WaitingLeave />}
       {tab === "faces" && <Faces />}
     </>
   );

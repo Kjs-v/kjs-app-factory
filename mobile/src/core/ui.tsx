@@ -31,7 +31,7 @@ export function Button({ label, onPress, look = "plain", icon, busy, disabled, s
 
 export const Card = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => <View style={[s.card, style]}>{children}</View>;
 export const Tag = ({ tone = "plain", children }: { tone?: Tone; children: string }) => <View style={[s.tag, { backgroundColor: tones[tone].bg }]}><T size="small" bold tint={tones[tone].fg}>{children}</T></View>;
-const TONE: Record<string, Tone> = { working: "good", inside: "good", present: "good", half_day: "calm", absent: "stop", holiday: "calm", weekly_off: "calm", punch_missing: "wait", needs_review: "wait", waiting: "wait", pending: "wait", accepted: "good", approved: "good", rejected: "stop" };
+const TONE: Record<string, Tone> = { working: "good", inside: "good", present: "good", half_day: "calm", absent: "stop", holiday: "calm", weekly_off: "calm", on_leave: "calm", half_leave: "calm", punch_missing: "wait", needs_review: "wait", waiting: "wait", pending: "wait", accepted: "good", approved: "good", rejected: "stop" };
 export function Status({ value }: { value: string }) {
   const w = useWords();
   return <Tag tone={TONE[value] ?? "plain"}>{w.status(value)}</Tag>;
@@ -67,6 +67,11 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
     </Pressable>
   );
 }
+
+/** One of a few: the chosen one is filled. */
+export const Choice = ({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} onPress={onPress} style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: space.m, borderRadius: radius, borderWidth: 1, borderColor: on ? color.brand : color.line, backgroundColor: on ? color.brand : color.surface }}><T bold tint={on ? color.onBrand : color.ink}>{label}</T></Pressable>
+);
 
 /** Every screen: keeps clear of the notch and the buttons, scrolls on small phones, stays narrow on tablets. */
 export function Screen({ children, edges = ["top"], onRefresh, refreshing = false, footer }: { children: ReactNode; edges?: Edge[]; onRefresh?: () => void; refreshing?: boolean; footer?: ReactNode }) {

@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { Building2, CalendarClock, ClipboardCheck, FileSpreadsheet, Lock, LogOut, Menu, ScrollText, Settings, ShieldCheck, Sun, Users } from "lucide-react";
+import { Building2, CalendarClock, ClipboardCheck, FileSpreadsheet, Lock, LogOut, Menu, Palmtree, ScrollText, Settings, ShieldCheck, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -11,8 +11,9 @@ import { Button, Load } from "./ui";
 // New module: add a line here with its permission.
 const NAV = [
   { href: "/", text: "Today", icon: Sun, need: ["attendance.view"] },
-  { href: "/approvals", text: "Approvals", icon: ClipboardCheck, need: ["punches.review", "corrections.decide", "faces.review"] },
+  { href: "/approvals", text: "Approvals", icon: ClipboardCheck, need: ["punches.review", "corrections.decide", "faces.review", "leave.decide", "leave.approve_hr"] },
   { href: "/employees", text: "Employees", icon: Users, need: ["employees.view"] },
+  { href: "/leave", text: "Leave", icon: Palmtree, need: ["leave.decide", "leave.approve_hr", "leave.manage"] },
   { href: "/sites", text: "Sites", icon: Building2, need: ["sites.manage"] },
   { href: "/shifts", text: "Shifts and holidays", icon: CalendarClock, need: ["shifts.manage"] },
   { href: "/reports", text: "Reports", icon: FileSpreadsheet, need: ["reports.run"] },
@@ -28,7 +29,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const can = (need: string[]) => need.some((n) => me.data?.permissions.includes(n));
   const summary = useGet<Summary>(can(["attendance.view"]) ? "/attendance/summary" : null, { refresh: 60_000 });
-  const waiting = summary.data ? summary.data.waiting_punches + summary.data.waiting_corrections + summary.data.waiting_faces : 0;
+  const waiting = summary.data ? summary.data.waiting_punches + summary.data.waiting_corrections + summary.data.waiting_faces + summary.data.waiting_leave : 0;
   const items = NAV.filter((n) => can(n.need));
   const here = [...NAV].sort((a, b) => b.href.length - a.href.length).find((n) => (n.href === "/" ? path === "/" : path.startsWith(n.href)));
   const allowed = !here || can(here.need);

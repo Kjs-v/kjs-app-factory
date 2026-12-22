@@ -45,6 +45,11 @@ const browser = await chromium.launch({ channel: "chrome" });
 const photo = (n) => `data:image/jpeg;base64,${readFileSync(`${PHOTOS}/${n}.jpg`).toString("base64")}`;
 const faces = Object.fromEntries(["a1", "a2", "b1"].map((n) => [n, photo(n)]));
 
+const SAY = {
+  English: { id: "Employee ID", have: "I have a code from HR", code: "Code", sign: "Sign in", read: "I have read this", home: /^Punch (in|out)$/ },
+  "हिन्दी": { id: "कर्मचारी आईडी", have: "मेरे पास HR का कोड है", code: "कोड", sign: "साइन इन", read: "मैंने पढ़ लिया", home: /^पंच (इन|आउट)$/, tabs: ["होम", "मेरे दिन", "और"] },
+  "తెలుగు": { id: "ఉద్యోగి ఐడీ", have: "నా దగ్గర HR ఇచ్చిన కోడ్ ఉంది", code: "కోడ్", sign: "సైన్ ఇన్", read: "నేను ఇది చదివాను", home: /^పంచ్ (ఇన్|అవుట్)$/, tabs: ["హోమ్", "నా రోజులు", "మరిన్ని"] },
+};
 async function phone(id, { size = { width: 390, height: 844 }, place, language = "English", scale = 1 }) {
   const context = await browser.newContext({ viewport: size, permissions: ["geolocation", "camera"], geolocation: { latitude: place.lat, longitude: place.lng, accuracy: 12 }, hasTouch: true, isMobile: true, timezoneId: "America/New_York", locale: "en-IN" });
   await context.addInitScript(({ faces, scale }) => {
@@ -67,13 +72,13 @@ async function phone(id, { size = { width: 390, height: 844 }, place, language =
   page.on("console", (m) => { if (m.type() === "error" && !/status of|ERR_/.test(m.text())) check(false, "console", m.text().slice(0, 300)); });
   await page.goto(APP);
   if (language !== "English") await page.getByRole("radio", { name: language }).click();
-  const hi = language !== "English";
-  await page.getByLabel(hi ? "कर्मचारी आईडी" : "Employee ID").fill(id);
-  await page.getByRole("button", { name: hi ? "मेरे पास HR का कोड है" : "I have a code from HR" }).click();
-  await page.getByLabel(hi ? "कोड" : "Code", { exact: true }).fill("000000");
-  await page.getByRole("button", { name: hi ? "साइन इन" : "Sign in" }).click();
-  const read = page.getByRole("button", { name: hi ? "मैंने पढ़ लिया" : "I have read this" });
-  const home = page.getByRole("button", { name: hi ? /^पंच (इन|आउट)$/ : /^Punch (in|out)$/ });
+  const say = SAY[language];
+  await page.getByLabel(say.id).fill(id);
+  await page.getByRole("button", { name: say.have }).click();
+  await page.getByLabel(say.code, { exact: true }).fill("000000");
+  await page.getByRole("button", { name: say.sign }).click();
+  const read = page.getByRole("button", { name: say.read });
+  const home = page.getByRole("button", { name: say.home });
   await read.or(home).first().waitFor();
   if (await read.isVisible()) { await shot(page, "notice"); await read.click(); }
   await home.first().waitFor();
@@ -186,8 +191,37 @@ async function worker(code, site) {
   await press(page, "Send");
   await page.getByText("Sent to your supervisor").waitFor();
   check(true, "correction asked");
+
+  // Leave: kind, days on the calendar, reason
+  await page.goto(`${APP}/leave`);
+  await page.getByText("You have not asked for leave yet").waitFor();
+  await press(page, "Ask for leave");
+  await page.getByText("Choose the kind of leave first").waitFor();
+  check(await page.getByRole("button", { name: "Send" }).last().isDisabled(), "leave can't be sent empty");
+  await page.getByRole("radio", { name: /^Casual leave/ }).click();
+  await press(page, "Later month");
+  await page.getByRole("button", { name: LEAVE.first }).click();
+  await page.getByRole("button", { name: LEAVE.last }).click();
+  await page.getByText(/^\d+ working days/).waitFor();
+  await page.getByText(/days more than you have/).waitFor();
+  check(true, "too many days: a warning, not a stop");
+  await page.getByLabel("Reason").fill("Family wedding");
+  await shot(page, "leave_ask");
+  await press(page, "Send");
+  await page.getByText("Waits for the supervisor").waitFor();
+  check(true, "leave asked");
+  await shot(page, "leave");
   return page;
 }
+
+/** Two working days in the next month. */
+const LEAVE = (() => {
+  const now = new Date(Date.now() + 330 * 60_000);
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 11));
+  while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
+  const name = (x) => `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x.getUTCDay()]}, ${x.getUTCDate()} ${x.toLocaleString("en-US", { month: "long", timeZone: "UTC" })}`;
+  return { first: name(d), last: name(new Date(d.getTime() + 86400_000)) };
+})();
 
 async function supervisor(code, site) {
   const page = await phone("SUP1", { place: site });
@@ -213,26 +247,32 @@ async function supervisor(code, site) {
   await decide("Punches");
   await decide("Face photos");
   await decide("Corrections");
+  await decide("Leave");
   await page.context().close();
 }
 
-async function small(code, site) {
-  // The smallest phones (iPhone SE 1, old Android), Hindi, and very large text
-  const page = await phone(code, { place: site, size: { width: 320, height: 568 }, language: "हिन्दी", scale: 1.25 });
+async function small(code, site, language, name) {
+  // The smallest phones (iPhone SE 1, old Android) and very large text
+  const page = await phone(code, { place: site, size: { width: 320, height: 568 }, language, scale: 1.25 });
   await page.waitForTimeout(500);
-  for (const [tab, name] of [["होम", "home"], ["मेरे दिन", "days"], ["और", "more"]]) {
-    await page.getByRole("tab", { name: tab }).click();
+  const fits = async (screen) => {
     await page.waitForTimeout(500);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    check(wide <= 1, `small phone, Hindi, large text: ${name}`, wide > 1 ? `${wide}px too wide` : "");
-    await shot(page, `small_${name}`);
+    check(wide <= 1, `small phone, ${name}, large text: ${screen}`, wide > 1 ? `${wide}px too wide` : "");
+    await shot(page, `small_${name}_${screen}`);
+  };
+  for (const [i, screen] of ["home", "days", "more"].entries()) {
+    await page.getByRole("tab", { name: SAY[language].tabs[i] }).click();
+    await fits(screen);
   }
+  await page.goto(`${APP}/leave-ask`);
+  await fits("leave");
   await page.context().close();
 }
 
 try {
-  const { codes, site } = await people(2);
-  const [page] = await Promise.all([worker(codes[0], site), small(codes[1], site)]);
+  const { codes, site } = await people(3);
+  const [page] = await Promise.all([worker(codes[0], site), small(codes[1], site, "हिन्दी", "Hindi"), small(codes[2], site, "తెలుగు", "Telugu")]);
   await supervisor(codes[0], site);
   await page.goto(APP);
   await page.getByRole("tab", { name: /More/ }).click();
@@ -240,7 +280,21 @@ try {
   await page.getByText(/face photo (was|is) approved/i).last().waitFor();
   check(true, "the worker is told");
   await shot(page, "messages");
-  await press(page, "Close");
+  await page.getByText(/Your supervisor agreed to your leave/).waitFor();
+
+  // HR has the last word, and decides about the days above the balance
+  const { access_token: hr } = await api("/auth/verify", { employee_code: "HR1", code: "000000" });
+  const asked = (await api("/leave/requests/waiting", null, hr)).items.find((r) => r.employee_code === codes[0]);
+  await api(`/leave/requests/${asked.id}/decision`, { approve: true, note: "", extra_as: "unpaid" }, hr);
+  await page.goto(`${APP}/leave`);
+  await page.getByText("Approved", { exact: true }).waitFor();
+  await page.getByText("2 unpaid").waitFor();
+  check(true, "leave approved by supervisor and HR");
+  await press(page, "Take back");
+  await press(page, "Take back");
+  await page.getByText("Asked to take back").waitFor();
+  check(true, "taking approved leave back is asked");
+  await page.goto(`${APP}/more`);
   await page.getByText("Approved", { exact: true }).first().waitFor();
   await shot(page, "more");
   await press(page, "Sign out");

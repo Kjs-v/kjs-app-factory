@@ -17,7 +17,7 @@ export default function Team() {
   const sum = useGet<Summary>("/attendance/summary", 60_000);
   const list = useList<PersonDay>(`/attendance/people?limit=50&search=${encodeURIComponent(search)}`);
   const s = sum.data;
-  const waiting = s ? s.waiting_punches + s.waiting_corrections + s.waiting_faces : 0;
+  const waiting = s ? s.waiting_punches + s.waiting_corrections + s.waiting_faces + s.waiting_leave : 0;
   const assist = me.permissions.includes("attendance.assist");
   return (
     <Screen onRefresh={() => { void sum.refetch(); void list.refetch(); }} refreshing={list.isRefetching && !list.isFetchingNextPage}>

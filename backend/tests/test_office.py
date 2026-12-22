@@ -452,3 +452,10 @@ async def test_audit_never_holds_secrets(world, db):
     assert row["after"] is None
     assert await db.scalar(select(func.count()).select_from(identity.LoginCode)) == 1
     assert await db.scalar(select(func.count()).select_from(t.Punch)) == 0
+
+
+@pytest.mark.parametrize("language", ["en", "hi", "te"])
+async def test_notice_in_every_language_of_the_app(world, language):
+    version = (await world.worker.get("/me")).json()["notice_version"]
+    r = await world.worker.post("/me/notice", json={"version": version, "language": language})
+    assert r.status_code < 300, r.text

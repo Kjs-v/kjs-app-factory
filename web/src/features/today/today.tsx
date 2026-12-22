@@ -11,14 +11,14 @@ const PARTS = [
   { key: "inside", text: "In now", fill: "bg-in" },
   { key: "done", text: "Finished or out", fill: "bg-brand-deep/45", filter: "present" },
   { key: "problem", text: "To check", fill: "bg-wait-fill", filter: "needs_review" },
-  { key: "off", text: "Day off", fill: "bg-calm/40", filter: "weekly_off" },
+  { key: "off", text: "Day off or leave", fill: "bg-calm/40", filter: "weekly_off" },
   { key: "not_in", text: "Not in yet", fill: "bg-line", filter: "not_in" },
 ];
 function split(s: Summary): Record<string, number> {
   const c = (k: string) => s.counts[k] ?? 0;
   const inside = c("inside");
   const problem = c("needs_review") + c("punch_missing");
-  const off = c("holiday") + c("weekly_off");
+  const off = c("holiday") + c("weekly_off") + c("on_leave");
   const away = c("not_in") + c("absent");
   return { inside, problem, off, not_in: away, done: Math.max(0, s.total - inside - problem - off - away) };
 }
@@ -66,7 +66,7 @@ export function Today() {
             <option value="">All sites</option>{sites.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
           <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Everyone</option>{["inside", "not_in", "working", "present", "half_day", "needs_review", "punch_missing", "absent", "holiday", "weekly_off"].map((s) => <option key={s} value={s}>{label(s)}</option>)}
+            <option value="">Everyone</option>{["inside", "not_in", "working", "present", "half_day", "needs_review", "punch_missing", "absent", "on_leave", "half_leave", "holiday", "weekly_off"].map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </Select>
           <Input label="Day" type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
         </div>

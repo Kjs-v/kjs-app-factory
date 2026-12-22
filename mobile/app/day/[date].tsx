@@ -4,7 +4,7 @@ import type { DayDetail } from "@api";
 import { call } from "@/core/api";
 import { useGet, useSend } from "@/core/query";
 import { Banner, Button, Card, Check, Input, Load, Problem, Row, Screen, Status, T } from "@/core/ui";
-import { india, moment, useWords } from "@/core/words";
+import { india, inMoment, moment, useWords } from "@/core/words";
 import { PunchLines } from "@/features/punch/lines";
 import { useMe } from "@/features/session/session";
 
@@ -23,7 +23,7 @@ export default function Day() {
         <>
           {d.summary && <Row><Status value={d.summary.status} />{d.summary.worked_minutes > 0 && <T>{w.t("worked", { hours: w.hours(d.summary.worked_minutes) })}</T>}{me.show_late && d.summary.late_minutes > 0 && <T soft>{w.t("late_by", { n: d.summary.late_minutes })}</T>}{d.summary.correction && <Status value={d.summary.correction} />}</Row>}
           <Card>{d.punches.length ? <PunchLines punches={d.punches} /> : <T soft>{w.t("no_punches")}</T>}</Card>
-          {open && <Form date={date} d={d} night={me.shift !== null && me.shift !== undefined && me.shift.end_time < me.shift.start_time} close={() => setOpen(false)} done={() => { setOpen(false); setSent(true); }} />}
+          {open && <Form date={date} d={d} shift={me.shift?.start_time ?? "09:00"} night={me.shift !== null && me.shift !== undefined && me.shift.end_time < me.shift.start_time} close={() => setOpen(false)} done={() => { setOpen(false); setSent(true); }} />}
         </>
       )}</Load>
     </Screen>
@@ -31,7 +31,7 @@ export default function Day() {
 }
 const TIME = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/;
 const clean = (v: string) => { const m = v.trim().match(TIME); return m ? `${m[1]!.padStart(2, "0")}:${m[2]}` : null; };
-function Form({ date, d, night, close, done }: { date: string; d: DayDetail; night: boolean; close: () => void; done: () => void }) {
+function Form({ date, d, night, shift, close, done }: { date: string; d: DayDetail; night: boolean; shift: string; close: () => void; done: () => void }) {
   const { t, time } = useWords();
   const first = d.summary?.first_in, last = d.summary?.last_out;
   const [a, setA] = useState(first ? time(first) : "");
@@ -43,7 +43,7 @@ function Form({ date, d, night, close, done }: { date: string; d: DayDetail; nig
   function submit() {
     const x = clean(a), y = b.trim() ? clean(b) : "";
     setBad(x === null || y === null);
-    if (x !== null && y !== null) send.mutate({ day: date, asked_in: moment(date, x), asked_out: y ? moment(date, y, next ? 1 : 0) : null, reason });
+    if (x !== null && y !== null) send.mutate({ day: date, asked_in: first && x === time(first) ? first : inMoment(date, x, shift), asked_out: y ? moment(date, y, next ? 1 : 0) : null, reason });
   }
   return (
     <Card style={{ gap: 16 }}>

@@ -122,6 +122,7 @@ async def balances(db: AsyncSession, employee_id: uuid.UUID) -> list[Balance]:
         held = asked.get(t.id, NIL)
         out.append(
             Balance(
+                active=t.active,
                 type_id=t.id,
                 code=t.code,
                 name=t.name,

@@ -4,6 +4,7 @@ import type { DayDetail, Employee, Grant, Month, Role, Site } from "@api";
 import { call, useGet, useMe, useSend } from "@/shared/api";
 import { Area, Button, Dialog, Head, Input, Load, Panel, Problem, Select, Status, Table, Tag, useParam } from "@/shared/ui";
 import { day, hours, label, monthName, shiftMonth, time, today, when } from "@/shared/words";
+import { PersonLeave } from "../leave/person";
 import { PersonFields } from "./new";
 import { WorkFields, type Work } from "./work";
 
@@ -45,6 +46,7 @@ export function Person({ id }: { id: string }) {
               {e.status === "left" && can("employees.manage") && <div className="mt-5 border-t border-line pt-4"><Button onClick={() => setOpen("leave")}>Change the last day</Button></div>}
             </Panel>
           </div>
+          {(can("leave.decide") || can("leave.approve_hr")) && <PersonLeave id={id} name={e.name} active={e.status !== "left"} />}
           {open === "edit" && <Edit e={e} close={close} />}{open === "move" && <Move e={e} close={close} />}{open === "leave" && <Leave e={e} close={close} />}
           {open === "code" && <Code e={e} close={close} />}{open === "punch" && <Assist e={e} close={close} />}{open === "roles" && <Roles e={e} close={close} />}
         </>

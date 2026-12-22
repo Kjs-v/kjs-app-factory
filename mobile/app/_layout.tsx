@@ -26,7 +26,7 @@ function Routes() {
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="punch" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="face" /><Stack.Screen name="day/[date]" /><Stack.Screen name="approvals" /><Stack.Screen name="messages" /><Stack.Screen name="assist" />
+        <Stack.Screen name="face" /><Stack.Screen name="day/[date]" /><Stack.Screen name="approvals" /><Stack.Screen name="leave" /><Stack.Screen name="leave-ask" /><Stack.Screen name="messages" /><Stack.Screen name="assist" />
       </Stack.Protected>
       <Stack.Protected guard={inside && !ready}><Stack.Screen name="notice" /></Stack.Protected>
       <Stack.Protected guard={!inside}><Stack.Screen name="login" /></Stack.Protected>

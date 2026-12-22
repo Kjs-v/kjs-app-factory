@@ -24,7 +24,7 @@ async function signIn(id, size = { width: 1280, height: 860 }) {
   return page;
 }
 
-const PAGES = ["/", "/approvals", "/employees", "/employees/new", "/employees/import", "/sites", "/sites/new", "/shifts", "/reports", "/months", "/roles", "/settings", "/audit"];
+const PAGES = ["/", "/approvals", "/employees", "/employees/new", "/employees/import", "/leave", "/leave?tab=types", "/approvals?tab=leave", "/sites", "/sites/new", "/shifts", "/reports", "/months", "/roles", "/settings", "/audit"];
 async function tour(name, size) {
   const page = await signIn("ADMIN1", size);
   for (const path of PAGES) {
@@ -34,7 +34,7 @@ async function tour(name, size) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     const stuck = await page.getByText("Loading", { exact: true }).count();
     check(wide <= 0 && stuck === 0, `${name} ${path}`, wide > 0 ? `${wide}px too wide` : stuck ? "still loading" : "");
-    await page.screenshot({ path: `${OUT}/${name}${path.replaceAll("/", "_")}.png`, fullPage: false });
+    await page.screenshot({ path: `${OUT}/${name}${path.replaceAll(/[/?=]/g, "_")}.png`, fullPage: false });
   }
   await page.context().close();
 }
@@ -93,6 +93,42 @@ async function jobs() {
   await page.getByRole("dialog").waitFor({ state: "detached" });
   check(true, "role given");
 
+  // Leave: give days, stand in for the supervisor, last step, then see who is away
+  await page.getByRole("button", { name: "Give or take days" }).click();
+  await page.getByLabel("Days", { exact: true }).fill("4.5");
+  await page.getByLabel("Reason").fill("Opening days");
+  await page.getByRole("button", { name: "Save days" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByText("4.5 left").waitFor();
+  check(true, "leave days given");
+  const asked = await askLeave("E1005");
+  await page.goto(`${BASE}/approvals?tab=leave`);
+  await page.getByRole("heading", { name: "Waiting for the supervisor" }).waitFor();
+  const card = page.getByRole("article").filter({ hasText: "E1005" }).filter({ hasText: asked.reason });
+  await card.getByRole("button", { name: "Approve" }).click();
+  await page.getByLabel(/instead of the supervisor/).fill("Supervisor is away");
+  await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await card.getByText(/Supervisor: approved/).waitFor();
+  await card.getByRole("button", { name: "Approve" }).click();
+  await card.waitFor({ state: "detached" });
+  await page.goto(`${BASE}/leave?month=${asked.day.slice(0, 7)}`);
+  await page.getByText("E1005").first().waitFor();
+  check(true, "leave approved in two steps");
+  await page.getByRole("button", { name: "Leave types" }).click();
+  await page.getByRole("button", { name: "Add a leave type" }).click();
+  await page.getByLabel("Name").fill(`Festival ${id}`);
+  await page.getByLabel("Short code").fill(id.slice(0, 8));
+  await page.getByLabel("Give days by itself").selectOption("year");
+  await page.getByLabel("Days each year").fill("2");
+  await page.getByRole("button", { name: "Save leave type" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByText("2 days every year").first().waitFor();
+  check(true, "leave type added");
+  await page.goBack().catch(() => {});
+  await page.goto(`${BASE}/employees?q=${id}`);
+  await page.getByRole("link", { name: "Zoya" }).click();
+
   // Leaving, and taking a wrong date back
   await page.getByRole("button", { name: "This person is leaving" }).click();
   await page.getByRole("button", { name: "Save the last day" }).click();
@@ -142,11 +178,26 @@ async function jobs() {
   await page.context().close();
 }
 
+async function askLeave(code) {
+  const api = async (path, body, token) => {
+    const r = await fetch(`${process.env.API ?? "http://localhost:8000"}/v1${path}`, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
+    return { ok: r.ok, data: await r.json() };
+  };
+  const token = (await api("/auth/verify", { employee_code: code, code: "000000" })).data.access_token;
+  const type = (await api("/leave/types", null, token)).data.find((t) => t.code === "LWP");
+  for (let i = 0; i < 20; i++) { // a free working day; earlier runs may have taken some
+    const day = new Date(Date.now() + (10 + Math.floor(Math.random() * 330)) * 86400_000).toISOString().slice(0, 10);
+    const reason = `Trip ${Date.now()}`;
+    if ((await api("/leave/requests", { type_id: type.id, start_day: day, end_day: day, reason }, token)).ok) return { day, reason };
+  }
+  throw new Error("no free day for leave");
+}
+
 async function limits() {
   const boss = await signIn("SUP1");
   await boss.getByRole("navigation").getByRole("link", { name: "Employees" }).waitFor();
   const links = await boss.getByRole("navigation").getByRole("link").allInnerTexts();
-  check(links.length === 3 && !links.join().includes("Roles"), "a supervisor has a short menu", links.join(", "));
+  check(links.length === 4 && !links.join().includes("Roles"), "a supervisor has a short menu", links.join(", "));
   await boss.goto(`${BASE}/roles`);
   await boss.getByText("You don't have permission").waitFor();
   check(true, "a supervisor can't open Roles");

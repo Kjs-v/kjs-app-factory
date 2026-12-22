@@ -56,6 +56,21 @@ const W = {
   // Team
   team_in: ["{n} of {total} are in", "{total} में से {n} अंदर हैं"], search: ["Search by name or ID", "नाम या आईडी से खोजें"], nobody: ["Nobody found", "कोई नहीं मिला"], approvals: ["Approvals", "मंज़ूरी"], to_check: ["{n} to check", "{n} जाँचने हैं"], punch_for: ["Punch for {name}", "{name} के लिए पंच"], punch_for_help: ["Only for a missing or broken phone. The time is now, and everybody can see that you did it.", "सिर्फ़ तब, जब फ़ोन न हो या खराब हो। समय अभी का होगा और सबको दिखेगा कि आपने किया।"],
   punches: ["Punches", "पंच"], corrections: ["Corrections", "सुधार"], faces: ["Face photos", "चेहरे की फ़ोटो"], all_done: ["Nothing to check", "जाँचने को कुछ नहीं"], show_photo: ["Show the photo", "फ़ोटो दिखाएँ"], no_photo: ["No photo", "फ़ोटो नहीं है"], asks_for: ["Asks for {in} to {out}", "माँग: {in} से {out}"], on_record: ["On record: {in} to {out}", "रिकॉर्ड में: {in} से {out}"], face_check_help: ["Approve only if this is really the person", "तभी मंज़ूर करें जब यह सच में वही व्यक्ति हो"], m_away: ["{n} m from the middle of the site", "साइट के बीच से {n} मी"],
+  // Leave
+  leave: ["Leave", "छुट्टी"], leave_ask: ["Ask for leave", "छुट्टी माँगें"], leave_help: ["Your supervisor decides first, then HR.", "पहले आपका सुपरवाइज़र, फिर HR फ़ैसला करता है।"], no_leave: ["You have not asked for leave yet", "आपने अभी तक छुट्टी नहीं माँगी है"],
+  days_left: ["{n} left", "{n} बाकी"], days_asked: ["{n} asked for", "{n} माँगी"], n_days: ["{n} days", "{n} दिन"], n_unpaid: ["{n} unpaid", "{n} बिना वेतन"], leave_kind: ["Kind of leave", "छुट्टी का प्रकार"], leave_kind_first: ["Choose the kind of leave first", "पहले छुट्टी का प्रकार चुनें"], leave_days: ["Days", "दिन"], calendar_help: ["Tap the first day, then the last day. For one day, tap once.", "पहला दिन दबाएँ, फिर आख़िरी दिन। एक दिन के लिए एक बार दबाएँ।"],
+  full_day: ["Whole day", "पूरा दिन"], half_first: ["First half", "पहला आधा दिन"], half_second: ["Second half", "दूसरा आधा दिन"], working_days: ["{n} working days. Weekly offs and holidays are not counted.", "{n} कामकाजी दिन। साप्ताहिक छुट्टी और त्योहार नहीं गिने जाते।"],
+  extra_days: ["{n} days more than you have", "आपके पास से {n} दिन ज़्यादा"], extra_help: ["You can still ask. HR decides whether these days are unpaid.", "आप फिर भी माँग सकते हैं। HR तय करेगा कि ये दिन बिना वेतन होंगे या नहीं।"], leave_reason_help: ["Only your supervisor and HR can read it.", "इसे सिर्फ़ आपका सुपरवाइज़र और HR पढ़ सकते हैं।"],
+  take_back: ["Take back", "वापस लें"], take_back_sure: ["Take this request back?", "यह माँग वापस लें?"], take_back_help: ["HR has to agree. You then work again from {day}.", "HR की सहमति ज़रूरी है। फिर आप {day} से काम पर होंगे।"],
+  l_manager: ["Waits for the supervisor", "सुपरवाइज़र के पास"], l_hr: ["Waits for HR", "HR के पास"], l_cancelled: ["Taken back", "वापस ली गई"], l_cancel_asked: ["Asked to take back", "वापसी माँगी"],
+  balance_is: ["Balance: {n}", "बाकी: {n}"], wants_back: ["Wants to take back the leave from {day}", "{day} से छुट्टी वापस लेना चाहते हैं"], as_unpaid: ["Approve, {n} unpaid", "मंज़ूर, {n} बिना वेतन"], as_advance: ["Approve, {n} in advance", "मंज़ूर, {n} अग्रिम"],
+  e_leave_overlap: ["You already have leave on one of these days", "इनमें से किसी दिन आपकी छुट्टी पहले से है"], e_no_working_days: ["There is no working day in these dates", "इन तारीख़ों में कोई कामकाजी दिन नहीं है"], e_too_far: ["This is too far ahead", "यह बहुत आगे की तारीख़ है"], e_no_leave_type: ["This kind of leave is not available", "यह छुट्टी उपलब्ध नहीं है"], e_no_half_day: ["A half day is only possible for one single day", "आधा दिन सिर्फ़ एक दिन के लिए हो सकता है"], e_bad_dates: ["These dates don't fit", "ये तारीख़ें सही नहीं हैं"], e_choose_extra: ["The balance is too small. Choose what happens with the rest.", "बाकी छुट्टी कम है। बचे दिनों के लिए चुनें।"], e_stand_in_note: ["The supervisor decides first. Do it on the website if they are away.", "पहले सुपरवाइज़र फ़ैसला करता है। वे न हों तो वेबसाइट पर करें।"],
+  // Messages from the server
+  m_punch_review: ["{name}'s punch needs a check", "{name} का पंच जाँचना है"], m_punch_assisted: ["{name} punched you {kind}", "{name} ने आपका पंच {kind} किया"], m_punch_decided_accepted: ["Your punch on {day} was accepted", "{day} का आपका पंच स्वीकार हुआ"], m_punch_decided_rejected: ["Your punch on {day} was rejected", "{day} का आपका पंच नामंज़ूर हुआ"], m_punch_missing: ["A punch is missing on {day}. Tap to correct it", "{day} को एक पंच छूटा है। सुधारने के लिए दबाएँ"],
+  m_correction_new: ["{name} asks for a correction", "{name} ने सुधार माँगा है"], m_correction_decided_approved: ["Your correction for {day} was approved", "{day} का आपका सुधार मंज़ूर हुआ"], m_correction_decided_rejected: ["Your correction for {day} was rejected", "{day} का आपका सुधार नामंज़ूर हुआ"],
+  m_face_new: ["{name} added a face photo. Please check it", "{name} ने चेहरे की फ़ोटो जोड़ी है। कृपया जाँचें"], m_face_decided_approved: ["Your face photo was approved", "आपकी चेहरे की फ़ोटो मंज़ूर हुई"], m_face_decided_rejected: ["Your face photo was not accepted. Please take a new one", "आपकी चेहरे की फ़ोटो स्वीकार नहीं हुई। कृपया नई लें"], m_device_new: ["{name} signed in on another phone", "{name} ने दूसरे फ़ोन पर साइन इन किया"],
+  m_leave_new: ["{name} asks for leave, {dates}", "{name} ने छुट्टी माँगी है, {dates}"], m_leave_decided_approved: ["Your leave {dates} is approved", "आपकी छुट्टी {dates} मंज़ूर हुई"], m_leave_decided_rejected: ["Your leave {dates} was rejected", "आपकी छुट्टी {dates} नामंज़ूर हुई"], m_leave_decided_to_hr: ["Your supervisor agreed to your leave {dates}. HR decides next", "सुपरवाइज़र आपकी छुट्टी {dates} पर सहमत हैं। अब HR फ़ैसला करेगा"], m_leave_decided_cancelled: ["Your leave {dates} was taken back", "आपकी छुट्टी {dates} वापस ली गई"], m_leave_decided_kept: ["Your leave {dates} was not taken back", "आपकी छुट्टी {dates} वापस नहीं ली गई"],
+  s_on_leave: ["On leave", "छुट्टी पर"], s_half_leave: ["Half day leave", "आधे दिन की छुट्टी"], f_unpaid_leave: ["Unpaid", "बिना वेतन"], f_punched_on_leave: ["Worked on a leave day", "छुट्टी के दिन काम किया"],
   // More
   language: ["Language", "भाषा"], messages: ["Messages", "संदेश"], no_messages: ["No messages yet", "अभी कोई संदेश नहीं"], sign_out: ["Sign out", "साइन आउट"], sign_out_sure: ["Sign out on this phone?", "इस फ़ोन से साइन आउट करें?"], sign_out_waiting: ["{n} punches are not sent yet. They stay on this phone until you sign in here again.", "{n} पंच अभी नहीं भेजे गए। जब तक आप यहाँ फिर साइन इन नहीं करते, वे इसी फ़ोन में रहेंगे।"],
   site: ["Site", "साइट"], shift: ["Shift", "शिफ़्ट"], version: ["Version {v}", "वर्शन {v}"],
@@ -95,6 +110,11 @@ export const india = (d: Date) => new Date(d.getTime() + SHIFT);
 export const indiaDay = (d: Date = new Date()) => india(d).toISOString().slice(0, 10);
 export const indiaTime = (v: string | Date | null | undefined) => (v ? india(new Date(v)).toISOString().slice(11, 16) : "–");
 export const moment = (day: string, time: string, plusDays = 0) => new Date(Date.parse(`${day}T${time}:00Z`) - SHIFT + plusDays * 86400_000).toISOString();
+/** A work day begins 5 hours before its shift. An earlier time on the clock, like 00:20, is already the next date. */
+export function inMoment(day: string, time: string, shiftStart: string): string {
+  const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+  return moment(day, time, minutes(time) < minutes(shiftStart) - 300 ? 1 : 0);
+}
 export const moveMonth = (m: string, by: number) => { const [y = 2026, n = 1] = m.split("-").map(Number); return new Date(Date.UTC(y, n - 1 + by, 15)).toISOString().slice(0, 7); };
 export function formats(lang: Language) {
   return {
@@ -102,6 +122,9 @@ export function formats(lang: Language) {
     day: (v: string) => { const d = new Date(`${v}T00:00:00Z`); return `${DAYS[lang][d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`; },
     month: (m: string) => { const [y, n = "1"] = m.split("-"); return `${MONTHS[lang][Number(n) - 1]} ${y}`; },
     hours: (m: number) => `${Math.floor(m / 60)}${UNITS[lang].h} ${two(m % 60)}${UNITS[lang].min}`,
+    /** One day, or from a day to another. */
+    days: (a: string, b: string) => { const one = (v: string) => { const d = new Date(`${v}T00:00:00Z`); return `${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`; }; return a === b ? one(a) : `${one(a)} – ${one(b)}`; },
+    weekdays: [...DAYS[lang].slice(1), DAYS[lang][0]!],
     metres: (m: number) => (m < 1000 ? `${Math.round(m)} ${UNITS[lang].m}` : `${(m / 1000).toFixed(1)} ${UNITS[lang].km}`),
   };
 }

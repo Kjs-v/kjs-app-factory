@@ -231,6 +231,10 @@
    },
    "Balance": {
     "properties": {
+     "active": {
+      "title": "Active",
+      "type": "boolean"
+     },
      "available": {
       "title": "Available",
       "type": "number"
@@ -274,6 +278,7 @@
      }
     },
     "required": [
+     "active",
      "type_id",
      "code",
      "name",
@@ -1874,7 +1879,8 @@
      "language": {
       "enum": [
        "en",
-       "hi"
+       "hi",
+       "te"
       ],
       "title": "Language",
       "type": "string"

@@ -23,6 +23,7 @@ export default function More() {
       </Card>
       <Card style={{ padding: 0, gap: 0, overflow: "hidden" }}>
         <Link icon="bell" label={t("messages")} detail={me.unread ? String(me.unread) : undefined} onPress={() => router.push("/messages")} />
+        <Link icon="sun" label={t("leave")} onPress={() => router.push("/leave")} />
         <Link icon="user" label={t("face_title")} detail={t(face)} onPress={() => router.push("/face")} />
       </Card>
       <Card><Row style={{ justifyContent: "space-between" }}><T>{t("language")}</T><LanguageSwitch /></Row></Card>

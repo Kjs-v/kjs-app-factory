@@ -52,6 +52,21 @@ export const TE: Record<Word, string> = {
   // Team
   team_in: "{total} మందిలో {n} మంది లోపల ఉన్నారు", search: "పేరు లేదా ఐడీతో వెతకండి", nobody: "ఎవరూ కనిపించలేదు", approvals: "ఆమోదాలు", to_check: "{n} తనిఖీ చేయాలి", punch_for: "{name} కోసం పంచ్", punch_for_help: "ఫోన్ లేనప్పుడు లేదా పాడైనప్పుడు మాత్రమే. సమయం ఇప్పటిదే ఉంటుంది, మీరు చేశారని అందరికీ కనిపిస్తుంది.",
   punches: "పంచ్‌లు", corrections: "సవరణలు", faces: "ముఖం ఫోటోలు", all_done: "తనిఖీ చేయడానికి ఏమీ లేదు", show_photo: "ఫోటో చూపించు", no_photo: "ఫోటో లేదు", asks_for: "అడిగినది: {in} నుండి {out}", on_record: "రికార్డులో: {in} నుండి {out}", face_check_help: "ఇది నిజంగా ఆ వ్యక్తే అయితేనే ఆమోదించండి", m_away: "సైట్ మధ్య నుండి {n} మీ",
+  // Leave
+  leave: "సెలవు", leave_ask: "సెలవు అడగండి", leave_help: "ముందు మీ సూపర్‌వైజర్, తర్వాత HR నిర్ణయిస్తారు.", no_leave: "మీరు ఇంకా సెలవు అడగలేదు",
+  days_left: "{n} మిగిలి ఉన్నాయి", days_asked: "{n} అడిగారు", n_days: "{n} రోజులు", n_unpaid: "{n} జీతం లేకుండా", leave_kind: "సెలవు రకం", leave_kind_first: "ముందు సెలవు రకం ఎంచుకోండి", leave_days: "రోజులు", calendar_help: "మొదటి రోజును, తర్వాత చివరి రోజును నొక్కండి. ఒక్క రోజుకు ఒక్కసారి నొక్కండి.",
+  full_day: "పూర్తి రోజు", half_first: "మొదటి సగం", half_second: "రెండో సగం", working_days: "{n} పని దినాలు. వారపు సెలవులు, సెలవు దినాలు లెక్కించబడవు.",
+  extra_days: "మీ దగ్గర ఉన్నవాటి కంటే {n} రోజులు ఎక్కువ", extra_help: "మీరు అయినా అడగవచ్చు. ఈ రోజులకు జీతం ఉంటుందా లేదా అనేది HR నిర్ణయిస్తారు.", leave_reason_help: "దీన్ని మీ సూపర్‌వైజర్, HR మాత్రమే చదవగలరు.",
+  take_back: "వెనక్కి తీసుకోండి", take_back_sure: "ఈ అభ్యర్థనను వెనక్కి తీసుకోవాలా?", take_back_help: "HR అంగీకరించాలి. తర్వాత {day} నుండి మీరు మళ్ళీ పనిలో ఉంటారు.",
+  l_manager: "సూపర్‌వైజర్ వద్ద ఉంది", l_hr: "HR వద్ద ఉంది", l_cancelled: "వెనక్కి తీసుకున్నారు", l_cancel_asked: "వెనక్కి తీసుకోవాలని అడిగారు",
+  balance_is: "మిగిలినవి: {n}", wants_back: "{day} నుండి సెలవును వెనక్కి తీసుకోవాలనుకుంటున్నారు", as_unpaid: "ఆమోదించండి, {n} జీతం లేకుండా", as_advance: "ఆమోదించండి, {n} ముందస్తుగా",
+  e_leave_overlap: "ఈ రోజుల్లో ఒకదానికి మీకు ఇప్పటికే సెలవు ఉంది", e_no_working_days: "ఈ తేదీలలో పని దినం లేదు", e_too_far: "ఇది చాలా ముందు తేదీ", e_no_leave_type: "ఈ రకం సెలవు అందుబాటులో లేదు", e_no_half_day: "సగం రోజు సెలవు ఒక్క రోజుకు మాత్రమే సాధ్యం", e_bad_dates: "ఈ తేదీలు సరిగా లేవు", e_choose_extra: "మిగిలిన సెలవులు సరిపోవు. మిగతా రోజులకు ఏమి చేయాలో ఎంచుకోండి.", e_stand_in_note: "ముందు సూపర్‌వైజర్ నిర్ణయిస్తారు. వారు లేకపోతే వెబ్‌సైట్‌లో చేయండి.",
+  // Messages from the server
+  m_punch_review: "{name} పంచ్‌ను తనిఖీ చేయాలి", m_punch_assisted: "{name} మీ కోసం పంచ్ {kind} చేశారు", m_punch_decided_accepted: "{day} నాటి మీ పంచ్ అంగీకరించబడింది", m_punch_decided_rejected: "{day} నాటి మీ పంచ్ తిరస్కరించబడింది", m_punch_missing: "{day} న ఒక పంచ్ మిస్ అయింది. సవరించడానికి నొక్కండి",
+  m_correction_new: "{name} సవరణ అడుగుతున్నారు", m_correction_decided_approved: "{day} కి మీ సవరణ ఆమోదించబడింది", m_correction_decided_rejected: "{day} కి మీ సవరణ తిరస్కరించబడింది",
+  m_face_new: "{name} ముఖం ఫోటో జోడించారు. దయచేసి తనిఖీ చేయండి", m_face_decided_approved: "మీ ముఖం ఫోటో ఆమోదించబడింది", m_face_decided_rejected: "మీ ముఖం ఫోటో అంగీకరించబడలేదు. దయచేసి కొత్తది తీయండి", m_device_new: "{name} వేరే ఫోన్‌లో సైన్ ఇన్ చేశారు",
+  m_leave_new: "{name} సెలవు అడుగుతున్నారు, {dates}", m_leave_decided_approved: "మీ సెలవు {dates} ఆమోదించబడింది", m_leave_decided_rejected: "మీ సెలవు {dates} తిరస్కరించబడింది", m_leave_decided_to_hr: "మీ సెలవు {dates} కి సూపర్‌వైజర్ అంగీకరించారు. తర్వాత HR నిర్ణయిస్తారు", m_leave_decided_cancelled: "మీ సెలవు {dates} వెనక్కి తీసుకోబడింది", m_leave_decided_kept: "మీ సెలవు {dates} వెనక్కి తీసుకోబడలేదు",
+  s_on_leave: "సెలవులో ఉన్నారు", s_half_leave: "సగం రోజు సెలవు", f_unpaid_leave: "జీతం లేకుండా", f_punched_on_leave: "సెలవు రోజున పని చేశారు",
   // More
   language: "భాష", messages: "సందేశాలు", no_messages: "ఇంకా సందేశాలు లేవు", sign_out: "సైన్ అవుట్", sign_out_sure: "ఈ ఫోన్‌లో సైన్ అవుట్ చేయాలా?", sign_out_waiting: "{n} పంచ్‌లు ఇంకా పంపలేదు. మీరు మళ్ళీ ఇక్కడ సైన్ ఇన్ చేసే వరకు అవి ఈ ఫోన్‌లోనే ఉంటాయి.",
   site: "సైట్", shift: "షిఫ్ట్", version: "వెర్షన్ {v}",

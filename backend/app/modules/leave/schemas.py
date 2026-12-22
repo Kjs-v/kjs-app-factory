@@ -62,6 +62,7 @@ class Preview(BaseModel):
 
 
 class Balance(BaseModel):
+    active: bool  # a type that is switched off stays visible while it has days
     type_id: uuid.UUID
     code: str
     name: str

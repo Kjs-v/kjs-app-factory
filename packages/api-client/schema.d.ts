@@ -1324,6 +1324,8 @@ export interface components {
         };
         /** Balance */
         Balance: {
+            /** Active */
+            active: boolean;
             /** Available */
             available: number;
             /** Balance */
@@ -1989,7 +1991,7 @@ export interface components {
              * Language
              * @enum {string}
              */
-            language: "en" | "hi";
+            language: "en" | "hi" | "te";
             /** Version */
             version: string;
         };

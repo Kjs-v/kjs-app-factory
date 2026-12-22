@@ -23,6 +23,7 @@ export const STATUS: Record<string, [string, Tone]> = {
   not_in: ["Not in yet", "plain"], working: ["Working", "in"], inside: ["In now", "in"], present: ["Present", "in"], half_day: ["Half day", "calm"],
   absent: ["Absent", "stop"], holiday: ["Holiday", "calm"], weekly_off: ["Weekly off", "calm"], punch_missing: ["Punch missing", "wait"],
   needs_review: ["Needs review", "wait"], pending: ["Waiting", "wait"], approved: ["Approved", "in"], rejected: ["Rejected", "stop"], cancelled: ["Cancelled", "plain"],
+  on_leave: ["On leave", "calm"], half_leave: ["Half day leave", "calm"],
   none: ["No face photo", "plain"], active: ["Active", "in"], invited: ["Not signed in yet", "calm"], left: ["Left", "plain"],
   waiting: ["Waiting", "wait"], accepted: ["Accepted", "in"], ok: ["OK", "in"], ready: ["Ready", "in"], running: ["Being made", "calm"], failed: ["Failed", "stop"], expired: ["Expired", "plain"],
 };
@@ -33,5 +34,6 @@ export const FLAG: Record<string, string> = {
   clock_wrong: "Phone clock is wrong", clock_changed: "Phone clock was changed", offline: "Made without network", very_late: "Sent more than 7 days later",
   locked_month: "Month was locked", inside: "In now", by_supervisor: "Punched by supervisor", corrected: "Corrected", worked_on_holiday: "Worked on a holiday",
   worked_on_weekly_off: "Worked on a weekly off", punch_rejected: "Punch rejected",
+  unpaid_leave: "Unpaid", punched_on_leave: "Came to work on a leave day",
 };
 export const label = (key: string) => FLAG[key] ?? STATUS[key]?.[0] ?? key.replaceAll("_", " ");

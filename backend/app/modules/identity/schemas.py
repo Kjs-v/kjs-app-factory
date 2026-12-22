@@ -80,7 +80,7 @@ class MeOut(BaseModel):
 
 class NoticeIn(BaseModel):
     version: str
-    language: Literal["en", "hi"]
+    language: Literal["en", "hi", "te"]
 
 
 class RoleIn(BaseModel):

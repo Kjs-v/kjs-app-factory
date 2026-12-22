@@ -1,7 +1,8 @@
 import { fits } from "@/core/clock";
+import { pick, weeks } from "@/core/calendar";
 import { check, distance } from "@/core/geo";
 import { TE } from "@/core/words.te";
-import { formats, indiaDay, indiaTime, moment, moveMonth, say, type Word } from "@/core/words";
+import { formats, indiaDay, indiaTime, inMoment, moment, moveMonth, say, type Word } from "@/core/words";
 import { state } from "@/features/punch/last";
 
 jest.mock("@/features/punch/queue", () => ({ onQueueChange: () => () => {}, tell: () => {} }));
@@ -52,3 +53,17 @@ test.each([
   ["set back a little, but the phone was awake longer", 5 * min, 60 * min, false],
   ["the phone was restarted", 60 * min, -500 * min, true],
 ])("clock: %s", (_, wall, up, ok) => expect(fits({ at: 1e12, up: 1000 * min }, { at: 1e12 + wall, up: 1000 * min + up })).toBe(ok));
+
+test("calendar", () => {
+  expect(weeks("2026-12")[0]).toEqual([null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
+  expect(weeks("2028-02").flat().filter(Boolean)).toHaveLength(29);
+  const one = pick(null, "2026-12-30");
+  expect(one).toEqual({ start: "2026-12-30", end: "2026-12-30" });
+  const two = pick(one, "2027-01-02");
+  expect(two).toEqual({ start: "2026-12-30", end: "2027-01-02" });
+  expect(pick(two, "2027-01-05")).toEqual({ start: "2027-01-05", end: "2027-01-05" });
+  expect(pick(one, "2026-12-29")).toEqual({ start: "2026-12-29", end: "2026-12-29" });
+});
+test.each([
+  ["09:10", "09:00", "2026-12-22T03:40:00.000Z"], ["05:00", "09:00", "2026-12-21T23:30:00.000Z"], ["00:20", "21:00", "2026-12-22T18:50:00.000Z"], ["20:55", "21:00", "2026-12-22T15:25:00.000Z"], ["00:20", "09:00", "2026-12-22T18:50:00.000Z"], ["00:30", "05:00", "2026-12-21T19:00:00.000Z"],
+])("time in %s for a shift at %s", (time, shift, expected) => expect(inMoment("2026-12-22", time, shift)).toBe(expected));
