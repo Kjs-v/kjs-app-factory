@@ -3,7 +3,7 @@
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
@@ -201,21 +201,28 @@ async def refresh(db: AsyncSession, token: str) -> Tokens:
         or (person.left_on and person.left_on < clock.today())
     ):
         raise gone
-    if row.used_at is not None and now - row.used_at > REUSE_GRACE:
+    copied = row.replaced_at is not None  # we took it for lost, but somebody has it
+    if not copied and row.used_at is not None and now - row.used_at > REUSE_GRACE:
         newer = (
             RefreshToken.session_id == session.id,
             RefreshToken.id != row.id,
             RefreshToken.created_at >= row.used_at,
         )
-        if await db.scalar(select(RefreshToken.id).where(*newer, RefreshToken.used_at.is_not(None)).limit(1)):
-            # The owner already went on with a newer token: someone copied this one. End the whole session
-            session.revoked_at = now
-            audit.record(db, person.id, "session.reuse_detected", "employee", person.id)
-            await db.commit()
-            raise gone
-        # Nobody used what we sent back then: the reply was lost, however long ago. Those tokens stop working
-        await db.execute(delete(RefreshToken).where(*newer))
+        went_on = await db.scalar(
+            select(RefreshToken.id).where(*newer, RefreshToken.used_at.is_not(None)).limit(1)
+        )
+        copied = went_on is not None
+        # Nobody used what we sent back then: the reply was lost, however long ago. Those tokens are replaced
+        await db.execute(
+            update(RefreshToken).where(*newer, RefreshToken.used_at.is_(None)).values(replaced_at=now)
+        )
         row.used_at = now  # the grace starts again, for requests that arrive together
+    if copied:
+        # Two people hold this login, and we can't tell who is the owner. End the whole session
+        session.revoked_at = now
+        audit.record(db, person.id, "session.reuse_detected", "employee", person.id)
+        await db.commit()
+        raise gone
     row.used_at = row.used_at or now
     tokens = _issue(db, session.id, person.id)
     await db.commit()
