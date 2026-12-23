@@ -48,13 +48,52 @@ async def test_email_login_and_refresh(world, api):
     assert (
         await api.post("/v1/auth/refresh", json={"refresh_token": old})
     ).status_code == 200  # the reply was lost: fine
+    newest = await api.post("/v1/auth/refresh", json={"refresh_token": new["refresh_token"]})
+    assert newest.status_code == 200
     later(minutes=5)
     assert (
         await api.post("/v1/auth/refresh", json={"refresh_token": old})
     ).status_code == 401  # copied token
     assert (
-        await api.post("/v1/auth/refresh", json={"refresh_token": new["refresh_token"]})
+        await api.post("/v1/auth/refresh", json={"refresh_token": newest.json()["refresh_token"]})
     ).status_code == 401  # whole session ended
+
+
+@pytest.mark.parametrize("wait", [{"minutes": 5}, {"days": 1}])
+async def test_lost_refresh_reply_keeps_the_person_signed_in(world, api, wait):
+    """The server renewed the login, but the phone never got the answer and tries again much later."""
+
+    async def renew(token: str):
+        return await api.post("/v1/auth/refresh", json={"refresh_token": token})
+
+    await api.post("/v1/auth/start", json={"employee_code": "W1"})
+    body = {"employee_code": "W1", "code": await mail_code(), "device": PHONE}
+    old = (await api.post("/v1/auth/verify", json=body)).json()["refresh_token"]
+    lost = (await renew(old)).json()["refresh_token"]
+    later(**wait)
+    again = await renew(old)
+    assert again.status_code == 200, again.text
+    assert (await renew(lost)).status_code == 401  # whoever caught the lost reply can't use it
+    later(minutes=5)
+    assert (await renew(again.json()["refresh_token"])).status_code == 200  # still signed in
+    later(minutes=5)
+    assert (await renew(old)).status_code == 401  # now it is a copy
+
+
+async def test_lost_refresh_reply_sent_twice_at_once(world, api):
+    await api.post("/v1/auth/start", json={"employee_code": "W1"})
+    body = {"employee_code": "W1", "code": await mail_code(), "device": PHONE}
+    old = (await api.post("/v1/auth/verify", json=body)).json()["refresh_token"]
+    await api.post("/v1/auth/refresh", json={"refresh_token": old})
+    later(minutes=5)
+    answers = await asyncio.gather(
+        *[api.post("/v1/auth/refresh", json={"refresh_token": old}) for _ in range(5)]
+    )
+    assert [a.status_code for a in answers] == [200] * 5
+    # Whichever answer the browser keeps, it works
+    for a in answers:
+        r = await api.post("/v1/auth/refresh", json={"refresh_token": a.json()["refresh_token"]})
+        assert r.status_code == 200, r.text
 
 
 async def test_unknown_id_looks_the_same(world, api):

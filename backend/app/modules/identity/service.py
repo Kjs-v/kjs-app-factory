@@ -3,7 +3,7 @@
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
@@ -181,17 +181,18 @@ def _issue(db: AsyncSession, session_id: uuid.UUID, employee_id: uuid.UUID) -> T
 
 async def refresh(db: AsyncSession, token: str) -> Tokens:
     gone = AppError(401, "signed_out", "Please sign in again.")
-    q = (
-        select(RefreshToken, Session, Employee)
-        .join(Session, Session.id == RefreshToken.session_id)
-        .join(Employee, Employee.id == Session.employee_id)
-        .where(RefreshToken.token_hash == keyed_hash(token))
-        .with_for_update(of=RefreshToken)
+    this_one = RefreshToken.token_hash == keyed_hash(token)
+    # The session first: two tokens of one session at once wait for each other here
+    session = await db.scalar(
+        select(Session)
+        .join(RefreshToken, RefreshToken.session_id == Session.id)
+        .where(this_one)
+        .with_for_update(of=Session)
     )
-    found = (await db.execute(q)).one_or_none()
-    if found is None:
+    row = await db.scalar(select(RefreshToken).where(this_one)) if session else None
+    if session is None or row is None:
         raise gone
-    row, session, person = found
+    person = await db.get_one(Employee, session.employee_id)
     now = clock.now()
     if (
         session.revoked_at
@@ -201,11 +202,20 @@ async def refresh(db: AsyncSession, token: str) -> Tokens:
     ):
         raise gone
     if row.used_at is not None and now - row.used_at > REUSE_GRACE:
-        # An old token used again: someone copied it. End the whole session
-        session.revoked_at = now
-        audit.record(db, person.id, "session.reuse_detected", "employee", person.id)
-        await db.commit()
-        raise gone
+        newer = (
+            RefreshToken.session_id == session.id,
+            RefreshToken.id != row.id,
+            RefreshToken.created_at >= row.used_at,
+        )
+        if await db.scalar(select(RefreshToken.id).where(*newer, RefreshToken.used_at.is_not(None)).limit(1)):
+            # The owner already went on with a newer token: someone copied this one. End the whole session
+            session.revoked_at = now
+            audit.record(db, person.id, "session.reuse_detected", "employee", person.id)
+            await db.commit()
+            raise gone
+        # Nobody used what we sent back then: the reply was lost, however long ago. Those tokens stop working
+        await db.execute(delete(RefreshToken).where(*newer))
+        row.used_at = now  # the grace starts again, for requests that arrive together
     row.used_at = row.used_at or now
     tokens = _issue(db, session.id, person.id)
     await db.commit()

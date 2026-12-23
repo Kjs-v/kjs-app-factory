@@ -5,7 +5,7 @@
 2. Codes: 6 digits from a secure random source, stored hashed, 5 minutes, 5 tries, only the newest works.
 3. Activation codes: 10 characters, 24 hours, single use, shown once, audited. A supervisor can make one only for their own team.
 4. Limits per employee ID and per device in Redis. A high limit per address, counting failures only.
-5. Refresh tokens change on each use. Reuse of an old one ends the whole session. Allow a 60-second grace so a lost reply on a weak network doesn't sign people out.
+5. Refresh tokens change on each use. Reuse of an old one ends the whole session, if a newer one was already used. If not, the reply was lost on a weak network: the person stays signed in, and the unused newer tokens stop working. Within 60 seconds reuse is always fine.
 6. Tokens sit in the phone's secure storage; on the web, in HttpOnly cookies with CSRF protection. Never in localStorage.
 7. HR and admin need a second step for sensitive actions (roles, exports, month unlock).
 
