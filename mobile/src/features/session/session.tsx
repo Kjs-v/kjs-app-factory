@@ -4,13 +4,14 @@ import Constants from "expo-constants";
 import { addNetworkStateListener } from "expo-network";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
-import type { Me, Tokens } from "@api";
+import type { Me } from "@api";
 import { call, isOffline, loadTokens, onSignedOut, setTokens, signedInAs } from "@/core/api";
 import { confirm } from "@/core/clock";
 import { client } from "@/core/query";
 import { store } from "@/core/store";
 import { LanguageContext, isLanguage, type Language } from "@/core/words";
 import { flush, onQueueChange, tidy, waitingCount } from "@/features/punch/queue";
+import { enter } from "./enter";
 
 type State = { step: "loading" | "out" | "in"; me: Me | null; offline: boolean; waiting: number; problem: unknown };
 type Session = State & { signIn: (id: string, code: string) => Promise<void>; signOut: () => Promise<void>; refresh: () => Promise<void>; send: () => Promise<void> };
@@ -118,11 +119,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ...state, refresh, send,
     signIn: async (employee_code, code) => {
       const device = { platform: Platform.OS === "ios" ? "ios" : "android", model: `${Device.manufacturer ?? ""} ${Device.modelName ?? ""}`.trim().slice(0, 80), app_version: version, install_id: await installId() };
-      await setTokens(await call<Tokens>("POST", "/auth/verify", { employee_code, code, device }));
+      const { me, problem } = await enter({ employee_code, code, device });
       client.clear();
-      const me = await call<Me>("GET", "/me");
+      // Signed in, but without a profile yet: the start screen offers "Try again", which asks only for that
+      if (!me) return setState((s) => ({ ...s, step: "loading", me: null, problem }));
       who.current = me.id;
-      await store.set("me", JSON.stringify(me));
       setState((s) => ({ ...s, step: "in", me, offline: false, problem: null }));
       void send();
     },

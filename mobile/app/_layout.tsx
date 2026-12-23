@@ -13,12 +13,12 @@ import { SessionProvider, useSession } from "@/features/session/session";
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Routes() {
-  const { step, me, problem, refresh } = useSession();
+  const { step, me, problem, refresh, send } = useSession();
   const { t } = useWords();
   const waiting = step === "loading" && !problem;
   useEffect(() => { if (!waiting) void SplashScreen.hideAsync().catch(() => {}); }, [waiting]);
   if (waiting) return null;
-  if (step === "loading") return <Screen><Problem error={problem} /><Button label={t("retry")} onPress={() => void refresh()} /></Screen>;
+  if (step === "loading") return <Screen><Problem error={problem} /><Button label={t("retry")} onPress={() => void refresh().then(send)} /></Screen>;
   const inside = step === "in" && me !== null;
   const ready = inside && me.notice_accepted;
   return (
