@@ -95,14 +95,37 @@ test("two callers share one run, so nothing is sent twice", async () => {
   await Promise.all([flush("e1"), flush("e1"), flush("e1")]);
   expect(server).toHaveBeenCalledTimes(1);
 });
-test("only a punch that waited is sent as offline", async () => {
+/** The first answers are lost. Returns what the phone said about "offline" each time. */
+function lose(count: number, answer: object): boolean[] {
   const sent: boolean[] = [];
   server.mockImplementation(async (...a: unknown[]) => {
     const form = (await (a[2] as () => Promise<FormData>)()) as unknown as { _parts?: [string, string][]; get?: (k: string) => string };
     sent.push(JSON.parse(form.get ? form.get("data") : form._parts!.find(([k]) => k === "data")![1]).offline);
-    if (sent.length === 1) throw new ApiError(0, "offline");
-    return stored;
+    if (sent.length <= count) throw new ApiError(0, "offline");
+    return answer;
   });
+  return sent;
+}
+test("a lost refusal is asked for again while the screen waits, and shown", async () => {
+  const sent = lose(1, no("outside_site"));
+  expect(await sendNow(await save(), "e1")).toEqual({ state: "refused", code: "outside_site", distance: 900 });
+  expect(sent).toEqual([false, false]);
+  expect(states()).toEqual(["seen"]);
+});
+test("after the screen said saved, the punch goes as offline", async () => {
+  const sent = lose(2, stored);
+  expect((await sendNow(await save(), "e1")).state).toBe("waiting");
+  await flush("e1");
+  expect(sent).toEqual([false, false, true]);
+  expect(states()).toEqual(["sent"]);
+});
+test("a punch made without network is offline from the first try", async () => {
+  const sent = lose(1, stored);
+  await sendNow(await savePunch({ employeeId: "e1", kind: "in", at: new Date(), place, photo: null, offline: true }), "e1");
+  expect(sent).toEqual([true, true]);
+});
+test("only a punch that waited is sent as offline", async () => {
+  const sent = lose(1, stored);
   await save();
   await flush("e1");
   await flush("e1");
