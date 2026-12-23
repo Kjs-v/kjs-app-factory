@@ -71,6 +71,40 @@ async def test_refused_punch_cannot_sneak_in_later(world, db):
     assert await db.scalar(select(func.count()).select_from(t.Punch)) == 0
 
 
+async def test_refusal_that_never_arrived_goes_to_the_supervisor(world, db):
+    """The phone got no answer and said that a supervisor decides. So one does, and sees the reason."""
+    id_, at = uuid.uuid4(), clock.now()
+    assert (await world.worker.punch("in", id_=id_, at=at, lat=FAR))["result"] == "refused"
+    later(minutes=10)
+    a = await world.worker.punch("in", id_=id_, at=at, lat=FAR, offline=True)
+    assert a["result"] == "stored" and a["punch"]["state"] == "waiting"
+    b = await world.worker.punch("in", id_=id_, at=at, lat=FAR, offline=True)
+    assert b["result"] == "duplicate"
+    assert await db.scalar(select(func.count()).select_from(t.Punch)) == 1
+    items = (await world.boss.get("/punches/waiting")).json()["items"]
+    assert len(items) == 1 and {"refused_before", "outside_site", "offline"} <= set(
+        items[0]["punch"]["flags"]
+    )
+    assert len((await world.boss.get("/punches/refused")).json()["items"]) == 1  # the first try stays visible
+    assert (await world.boss2.get("/punches/waiting")).json()["items"] == []
+    path = f"/punches/{items[0]['punch']['id']}/decision"
+    assert (await world.worker.post(path, json={"approve": True})).status_code == 403
+    assert (await world.boss.post(path, json={"approve": True})).status_code == 204
+
+
+async def test_refused_before_waits_even_when_offline_punches_do_not(world, db):
+    """The circle was moved in between and offline punches need no check: a person still decides."""
+    r = await world.admin.put(
+        "/settings/attendance.offline_needs_review", json={"value": False, "from_date": str(TODAY)}
+    )
+    assert r.status_code == 204, r.text
+    id_, at = uuid.uuid4(), clock.now()
+    await world.worker.punch("in", id_=id_, at=at, lat=FAR)
+    await set_site(world.site.id, radius_m=2000)
+    a = await world.worker.punch("in", id_=id_, at=at, lat=FAR, offline=True)
+    assert a["punch"]["state"] == "waiting" and "refused_before" in a["punch"]["flags"]
+
+
 async def test_review_site_accepts_and_marks(world):
     await set_site(world.site.id, outside_policy="review")
     a = await world.worker.punch("in", lat=FAR)

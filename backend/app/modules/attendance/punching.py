@@ -72,6 +72,7 @@ REVIEW = {
     "clock_wrong",
     "clock_changed",
     "very_late",
+    "refused_before",
 }
 
 
@@ -143,17 +144,21 @@ def refusal(code: str, distance: int | None = None) -> PunchAnswer:
 
 
 async def _seen(db: AsyncSession, me: Me, data: PunchIn) -> PunchAnswer | None:
-    """A retry gets the first answer again, also when that was a refusal."""
+    """A retry gets the first answer again, also when that was a refusal. Not when the phone never got the refusal
+    and told the person that a supervisor decides: that comes as `offline`, and submit() marks it."""
     old = await db.scalar(select(Punch).where(Punch.client_event_id == data.client_event_id))
     if old is not None:
         same = old.employee_id == me.id and old.payload_hash == fingerprint(data)
         return PunchAnswer(result="duplicate", punch=view(old)) if same else refusal("id_reused")
-    attempt = await db.scalar(
-        select(PunchAttempt)
-        .where(PunchAttempt.client_event_id == data.client_event_id, PunchAttempt.employee_id == me.id)
-        .limit(1)
-    )
+    attempt = None if data.offline else await _refused(db, me, data)
     return refusal(attempt.code, attempt.distance_m) if attempt else None
+
+
+async def _refused(db: AsyncSession, me: Me, data: PunchIn) -> PunchAttempt | None:
+    q = select(PunchAttempt).where(
+        PunchAttempt.client_event_id == data.client_event_id, PunchAttempt.employee_id == me.id
+    )
+    return await db.scalar(q.limit(1))
 
 
 def _place(case: Case, data: PunchIn) -> None:
@@ -238,6 +243,8 @@ async def submit(
         return seen
     received = clock.now()
     at, live, flags = when(data, received)
+    if data.offline and (first := await _refused(db, me, data)):
+        flags |= {"refused_before", first.code}  # the supervisor sees that it was refused, and why
     rules = await settings.load(db)
     day = await days.work_day(db, me.id, at)
     work = await employees.work_on(db, me.id, day)

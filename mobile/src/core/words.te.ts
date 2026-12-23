@@ -74,5 +74,5 @@ export const TE: Record<Word, string> = {
   // Status
   s_working: "పనిలో ఉన్నారు", s_inside: "ఇప్పుడు లోపల", s_not_in: "ఇంకా రాలేదు", s_present: "హాజరు", s_half_day: "సగం రోజు", s_absent: "గైర్హాజరు", s_holiday: "సెలవు దినం", s_weekly_off: "వారపు సెలవు", s_punch_missing: "పంచ్ మిస్ అయింది", s_needs_review: "తనిఖీలో ఉంది",
   s_waiting: "తనిఖీలో ఉంది", s_accepted: "అంగీకరించబడింది", s_rejected: "తిరస్కరించబడింది", s_pending: "సవరణ అడిగారు", s_approved: "సవరించబడింది", s_cancelled: "రద్దు అయింది",
-  f_offline: "నెట్‌వర్క్ లేకుండా చేసినది", f_face_unapproved: "ముఖం ఫోటో ఇంకా ఆమోదించలేదు", f_photo_lost: "సెల్ఫీ సేవ్ కాలేదు", f_no_selfie: "సెల్ఫీ లేదు", f_clock_wrong: "ఫోన్ గడియారం తప్పుగా ఉంది", f_clock_changed: "ఫోన్ గడియారం మార్చబడింది", f_very_late: "7 రోజుల కంటే ఆలస్యంగా పంపబడింది", f_locked_month: "నెల లాక్ అయి ఉంది",
+  f_offline: "నెట్‌వర్క్ లేకుండా చేసినది", f_face_unapproved: "ముఖం ఫోటో ఇంకా ఆమోదించలేదు", f_photo_lost: "సెల్ఫీ సేవ్ కాలేదు", f_no_selfie: "సెల్ఫీ లేదు", f_clock_wrong: "ఫోన్ గడియారం తప్పుగా ఉంది", f_clock_changed: "ఫోన్ గడియారం మార్చబడింది", f_very_late: "7 రోజుల కంటే ఆలస్యంగా పంపబడింది", f_locked_month: "నెల లాక్ అయి ఉంది", f_refused_before: "మొదట తిరస్కరించబడింది, కానీ ఫోన్‌కు సమాధానం అందలేదు",
 };
