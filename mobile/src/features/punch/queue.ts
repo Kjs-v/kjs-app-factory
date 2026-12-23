@@ -37,12 +37,15 @@ export async function savePunch(p: NewPunch): Promise<string> {
   return id;
 }
 
+// Punches whose screen still waits for the answer: nobody was told "saved" yet
+const onScreen = new Set<string>();
+
 async function send(row: PunchRow): Promise<Result> {
   const build = async () => {
     const form = new FormData();
-    // Tried before without an answer: the person was told that a supervisor decides, so it must stay that way
+    // Tried before, and the screen said "saved": the person was told that a supervisor decides, so it must stay that way
     const { clock, ...body } = JSON.parse(row.body);
-    form.append("data", JSON.stringify({ ...body, offline: body.offline || row.tries > 0, clock_changed: body.clock_changed || !(await runs(clock)), sent_at: new Date().toISOString() }));
+    form.append("data", JSON.stringify({ ...body, offline: body.offline || (row.tries > 0 && !onScreen.has(row.id)), clock_changed: body.clock_changed || !(await runs(clock)), sent_at: new Date().toISOString() }));
     if (row.photo) await attach(form, "selfie", row.photo);
     if (row.turned) await attach(form, "turned", row.turned);
     return form;
@@ -88,10 +91,15 @@ export async function flush(employeeId: string): Promise<Map<string, Result>> {
 
 /** Sends one new punch and waits for the answer. If another run was busy, it goes once more. */
 export async function sendNow(id: string, employeeId: string): Promise<Result> {
-  let r = (await flush(employeeId)).get(id);
-  if (!r && (await store.waiting(employeeId)).some((x) => x.id === id)) r = (await flush(employeeId)).get(id);
-  if (r?.state === "refused") await seen(id); // the punch screen tells it right away
-  return r ?? { state: "waiting" };
+  onScreen.add(id);
+  try {
+    let r = (await flush(employeeId)).get(id);
+    if (!r && (await store.waiting(employeeId)).some((x) => x.id === id)) r = (await flush(employeeId)).get(id);
+    if (r?.state === "refused") await seen(id); // the punch screen tells it right away
+    return r ?? { state: "waiting" };
+  } finally {
+    onScreen.delete(id);
+  }
 }
 
 export const refusedLater = (employeeId: string) => store.refused(employeeId);

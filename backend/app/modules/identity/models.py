@@ -69,6 +69,7 @@ class RefreshToken(Base):
     token_hash: Mapped[Str] = mapped_column(unique=True)
     expires_at: Mapped[Time]
     used_at: Mapped[Time | None]
+    replaced_at: Mapped[Time | None]  # we took it for lost and sent another one. Used after all = copied
     created_at: Mapped[Created]
 
 
