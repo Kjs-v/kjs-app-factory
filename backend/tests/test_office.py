@@ -69,15 +69,35 @@ async def test_lost_refresh_reply_keeps_the_person_signed_in(world, api, wait):
     await api.post("/v1/auth/start", json={"employee_code": "W1"})
     body = {"employee_code": "W1", "code": await mail_code(), "device": PHONE}
     old = (await api.post("/v1/auth/verify", json=body)).json()["refresh_token"]
-    lost = (await renew(old)).json()["refresh_token"]
+    await renew(old)
     later(**wait)
     again = await renew(old)
     assert again.status_code == 200, again.text
-    assert (await renew(lost)).status_code == 401  # whoever caught the lost reply can't use it
     later(minutes=5)
     assert (await renew(again.json()["refresh_token"])).status_code == 200  # still signed in
     later(minutes=5)
     assert (await renew(old)).status_code == 401  # now it is a copy
+
+
+@pytest.mark.parametrize("wait", [{"seconds": 5}, {"hours": 8}])
+async def test_copied_token_used_before_the_owner_goes_on(world, api, wait):
+    """The owner holds a newer token but didn't use it yet. A thief comes with the old one: both are out."""
+
+    async def renew(token: str):
+        return await api.post("/v1/auth/refresh", json={"refresh_token": token})
+
+    await api.post("/v1/auth/start", json={"employee_code": "W1"})
+    body = {"employee_code": "W1", "code": await mail_code()}
+    copied = (await api.post("/v1/auth/verify", json=body)).json()["refresh_token"]
+    owner = (await renew(copied)).json()["refresh_token"]
+    later(minutes=5)
+    thief = await renew(copied)
+    assert thief.status_code == 200, thief.text  # looks like a lost reply
+    later(**wait)
+    assert (await renew(owner)).status_code == 401
+    assert (await renew(thief.json()["refresh_token"])).status_code == 401
+    rows = (await world.admin.get("/audit?entity=employee")).json()["items"]
+    assert [r["action"] for r in rows].count("session.reuse_detected") == 1
 
 
 async def test_lost_refresh_reply_sent_twice_at_once(world, api):

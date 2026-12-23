@@ -14,7 +14,7 @@ Ids are UUID, except the outbox and audit log, which use a running number. All t
 1. **devices**: `employee_id`, `platform`, `model`, `app_version`, `push_token`, `active`. One active row per employee (partial unique index).
 2. **login_codes**: `employee_id`, `code_hash`, `kind` (email, activation), `expires_at`, `tries` (5 at most), `used_at`, `replaced_at`. One open code of each kind per person.
 3. **sessions**: one per login, on a phone or on the web. Ending a session ends all its tokens.
-4. **refresh_tokens**: `session_id`, `token_hash`, `expires_at`, `used_at`.
+4. **refresh_tokens**: `session_id`, `token_hash`, `expires_at`, `used_at`, `replaced_at` (migration 0004).
 
 ## Access
 1. **roles**: `name`, `permissions`. **employee_roles**: `employee_id`, `role_id`, `scope` (own, team, site, all), `site_id`.
