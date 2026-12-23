@@ -1,0 +1,8 @@
+{
+  "name": "kjs-people-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Clicks through the running apps with the Chrome on this computer. See README.md",
+  "scripts": { "web": "node web.mjs", "phone": "node phone.mjs" },
+  "devDependencies": { "playwright-core": "^1.51.1" }
+}

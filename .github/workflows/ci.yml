@@ -1,0 +1,74 @@
+name: CI
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: dev }
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    defaults: { run: { working-directory: backend } }
+    env: { PGPASSWORD: dev }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync --frozen
+      - name: Roles and databases
+        run: |
+          POSTGRES_USER=postgres KJS_OWNER_PASSWORD=dev KJS_APP_PASSWORD=dev PGHOST=127.0.0.1 PGPORT=55432 sh ../docker/init-roles.sh
+          psql -h 127.0.0.1 -p 55432 -U postgres -c "CREATE DATABASE kjs_people_test OWNER kjs_owner"
+      - uses: actions/cache@v4
+        with: { path: backend/var/models, key: "faces-${{ hashFiles('backend/scripts/get_face_models.py') }}" }
+      - run: uv run python scripts/get_face_models.py
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run mypy app
+      - name: One migration head, and models match the database
+        run: |
+          test "$(uv run alembic heads | wc -l)" = 1
+          uv run alembic upgrade head
+          uv run alembic check
+      - run: uv run pytest -q
+      - name: The API client is up to date
+        run: |
+          uv run python scripts/export_openapi.py
+          git diff --exit-code ../packages/api-client/openapi.json
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npx expo customize tsconfig.json && npm run types
+      - run: npm test
+      - run: npx expo export -p android -p ios
+        env: { EXPO_PUBLIC_API_URL: "https://example.com" }
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --no-banner --redact
