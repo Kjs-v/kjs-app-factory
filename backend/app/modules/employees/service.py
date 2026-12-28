@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -18,6 +18,7 @@ from app.modules.employees.schemas import EmployeeIn, EmployeeOut, MoveIn, Perso
 from app.modules.faces.models import FaceEnrolment
 from app.modules.identity.access import Me
 from app.modules.notify import service as notify
+from app.modules.workplace import schedule
 from app.modules.workplace.models import Shift, ShiftVersion, Site
 
 Boss = aliased(Employee)
@@ -34,15 +35,12 @@ class Work:
 
 async def work_on(db: AsyncSession, employee_id: uuid.UUID, day: date) -> Work | None:
     """Site, shift and supervisor of a person on one date."""
-    q = (
-        select(Assignment, Site, Shift.name, ShiftVersion)
-        .join(Site, Site.id == Assignment.site_id)
-        .join(Shift, Shift.id == Assignment.shift_id)
-        .join(ShiftVersion, and_(ShiftVersion.shift_id == Shift.id, ShiftVersion.valid.contains(day)))
-        .where(Assignment.employee_id == employee_id, Assignment.valid.contains(day))
-    )
-    row = (await db.execute(q)).one_or_none()
-    return Work(*row) if row else None
+    plan = await schedule.plan(db, employee_id, day)
+    if plan is None or plan.version is None:
+        return None
+    q = select(Site, Shift.name).where(Site.id == plan.work.site_id, Shift.id == plan.work.shift_id)
+    site, shift_name = (await db.execute(q)).one()
+    return Work(plan.work, site, shift_name, plan.version)
 
 
 def _query() -> Select:

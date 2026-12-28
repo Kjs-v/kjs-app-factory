@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Date, and_, cast, delete, func, or_, select, update
-from sqlalchemy.dialects.postgresql import Range, insert
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
@@ -22,7 +22,8 @@ from app.modules.leave.models import LeaveDay, LeaveDecision, LeaveEntry, LeaveR
 from app.modules.leave.rules import HALF, spread
 from app.modules.leave.schemas import CancelIn, LeaveAskIn, LeaveDecisionIn, LeaveIn, Preview
 from app.modules.notify import service as notify
-from app.modules.workplace.models import Holiday, ShiftVersion
+from app.modules.workplace import schedule
+from app.modules.workplace.models import Holiday
 
 NIL = Decimal(0)
 
@@ -38,27 +39,15 @@ def span(row: LeaveRequest, start: date | None = None) -> str:
 
 async def working_days(db: AsyncSession, employee_id: uuid.UUID, start: date, end: date) -> list[date]:
     """Weekly offs, holidays and days without a work site don't cost leave."""
-    whole = Range(start, end, bounds="[]")
-    rows = (
-        await db.execute(
-            select(Assignment.valid, Assignment.site_id, ShiftVersion.valid, ShiftVersion.weekly_offs)
-            .join(
-                ShiftVersion,
-                and_(ShiftVersion.shift_id == Assignment.shift_id, ShiftVersion.valid.overlaps(whole)),
-            )
-            .where(Assignment.employee_id == employee_id, Assignment.valid.overlaps(whole))
-        )
-    ).all()
+    planned = await schedule.plans(db, [employee_id], start, end)
     free = set(
         (await db.execute(select(Holiday.day, Holiday.site_id).where(Holiday.day.between(start, end)))).all()
     )
     out = []
-    for day in attendance.days_between(start, end):
-        for work, site, version, offs in rows:
-            if day in work and day in version:
-                if day.isoweekday() not in offs and (day, None) not in free and (day, site) not in free:
-                    out.append(day)
-                break
+    for (_, day), plan in planned.items():
+        holiday = (day, None) in free or (day, plan.work.site_id) in free
+        if plan.version and not plan.weekly_off and not holiday:
+            out.append(day)
     return out
 
 

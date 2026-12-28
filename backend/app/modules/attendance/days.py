@@ -24,7 +24,8 @@ from app.modules.company import settings
 from app.modules.employees.models import Assignment, Employee
 from app.modules.leave.models import LeaveDay, LeaveRequest
 from app.modules.notify import service as notify
-from app.modules.workplace.models import Holiday, ShiftVersion
+from app.modules.workplace import schedule
+from app.modules.workplace.models import Holiday
 
 CHUNK = 200
 MAX_DAYS = 70
@@ -47,22 +48,15 @@ def days_between(start: date, end: date) -> list[date]:
 async def work_day(db: AsyncSession, employee_id: uuid.UUID, at: datetime) -> date:
     """Which day a punch belongs to: the day whose shift it falls in."""
     local = at.astimezone(clock.INDIA).date()
-    q = (
-        select(Assignment.valid, ShiftVersion.valid, ShiftVersion.start_time)
-        .join(ShiftVersion, ShiftVersion.shift_id == Assignment.shift_id)
-        .where(
-            Assignment.employee_id == employee_id,
-            Assignment.valid.overlaps(Range(local - timedelta(days=1), local + timedelta(days=2))),
-        )
-    )
-    rows = (await db.execute(q)).all()
+    around = [local + timedelta(days=i) for i in (-1, 0, 1)]
+    planned = await schedule.plans(db, [employee_id], around[0], around[-1])
     before = (await settings.load(db, local))["attendance.day_opens_hours_before"]
-    for day in (local - timedelta(days=1), local, local + timedelta(days=1)):
-        for work, version, start in rows:
-            if day in work and day in version:
-                begins = opens_at(day, start, before)
-                if begins <= at < begins + timedelta(days=1):
-                    return day
+    for day in around:
+        plan = planned.get((employee_id, day))
+        if plan and plan.version:
+            begins = opens_at(day, plan.version.start_time, before)
+            if begins <= at < begins + timedelta(days=1):
+                return day
     return local
 
 
@@ -89,22 +83,7 @@ async def rebuild(
         raise ValueError("too many days at once")
     await db.execute(select(Employee.id).where(Employee.id.in_(ids)).order_by(Employee.id).with_for_update())
     now = clock.now()
-    span = Range(start, end, bounds="[]")
-
-    works: dict[uuid.UUID, list[Assignment]] = defaultdict(list)
-    for a in await db.scalars(
-        select(Assignment)
-        .where(Assignment.employee_id.in_(ids), Assignment.valid.overlaps(span))
-        .execution_options(populate_existing=True)
-    ):
-        works[a.employee_id].append(a)
-    shifts: dict[uuid.UUID, list[ShiftVersion]] = defaultdict(list)
-    for v in await db.scalars(
-        select(ShiftVersion)
-        .where(ShiftVersion.valid.overlaps(span))
-        .execution_options(populate_existing=True)
-    ):
-        shifts[v.shift_id].append(v)
+    planned = await schedule.plans(db, ids, start, end)
     holidays = set(
         (await db.execute(select(Holiday.day, Holiday.site_id).where(Holiday.day.between(start, end)))).all()
     )
@@ -188,8 +167,8 @@ async def rebuild(
     rows: list[dict] = []
     for person in ids:
         for day in days:
-            work = next((a for a in works[person] if day in a.valid), None)
-            version = next((v for v in shifts[work.shift_id] if day in v.valid), None) if work else None
+            plan = planned.get((person, day))
+            work, version = (plan.work, plan.version) if plan else (None, None)
             old = saved.get((person, day))
             month = day.replace(day=1)
             if (work and (month, work.site_id) in locks) or (old and (month, old.site_id) in locks):
@@ -200,9 +179,12 @@ async def rebuild(
                 day=day,
                 now=now,
                 shift=ShiftTimes(
-                    version.start_time, version.end_time, tuple(version.weekly_offs), version.half_day_minutes
+                    version.start_time,
+                    version.end_time,
+                    (day.isoweekday(),) if plan.weekly_off else (),
+                    version.half_day_minutes,
                 )
-                if version
+                if plan and version
                 else None,
                 opens_hours_before=rule["attendance.day_opens_hours_before"],
                 punches=tuple(punches[person, day]),
