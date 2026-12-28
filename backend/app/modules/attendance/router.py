@@ -10,7 +10,7 @@ from app.core import clock, limits
 from app.core.db import get_db
 from app.core.errors import bad
 from app.core.paging import MAX, Page
-from app.modules.attendance import days, punching, reviews, views
+from app.modules.attendance import punching, reviews, views
 from app.modules.attendance.schemas import (
     AssistIn,
     AttemptOut,
@@ -28,6 +28,7 @@ from app.modules.attendance.schemas import (
     SiteMonth,
     Summary,
 )
+from app.modules.attendance.workday import work_day
 from app.modules.faces.router import read_photo
 from app.modules.identity.access import Me, current, reachable, require
 
@@ -117,7 +118,7 @@ async def my_month(me: Anyone, db: Db, month: str) -> MonthOut:
 @router.get("/attendance/me/now")
 async def my_shift(me: Anyone, db: Db) -> DayDetail:
     """The day that is running now. At 2 in the night that is still yesterday for a night shift."""
-    return await views.day(db, me.id, await days.work_day(db, me.id, clock.now()), own=True)
+    return await views.day(db, me.id, await work_day(db, me.id, clock.now()), own=True)
 
 
 @router.get("/attendance/me/{day}")

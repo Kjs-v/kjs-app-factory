@@ -128,7 +128,7 @@ M = must be in version 1. S = should, if time allows.
 
 1. Working days default to Monday to Saturday. The weekly off can differ by shift.
 2. Times are stored in UTC and shown in India time.
-3. Worked time = each punch-in to the next punch-out. Longest single shift: 16 hours, then the day becomes "punch missing".
+3. Worked time = each punch-in to the next punch-out. Longest single shift, overtime included: 20 hours (a setting), then the day becomes "punch missing".
 4. An in with no out never guesses an end time.
 5. Two punches of the same kind within 60 seconds count as one. Both stay in the record.
 6. If the phone clock looks wrong, use the best time available and mark "Needs review". Show both times to the reviewer.
