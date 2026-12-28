@@ -284,6 +284,8 @@ async def submit(
             )
     # One lock order everywhere: the person, then the day. Two punches at once wait for each other here
     await db.execute(select(Employee.id).where(Employee.id == me.id).with_for_update())
+    # Again, now that nobody else can add a punch: the day depends on the punches before this one
+    day = await work_day(db, me.id, at, data.kind)
     if case.site and await db.scalar(
         select(MonthLock.id).where(MonthLock.site_id == case.site.id, MonthLock.month == day.replace(day=1))
     ):
@@ -360,11 +362,11 @@ async def assist(db: AsyncSession, me: Me, data: AssistIn) -> PunchAnswer:
     if person.status == "left":
         raise bad("left", "This person has left.")
     now = clock.now()
+    await db.execute(select(Employee.id).where(Employee.id == person.id).with_for_update())
     day = await work_day(db, person.id, now, data.kind)
     work = await employees.work_on(db, person.id, day)
     if work is None:
         raise bad("no_site", "This person has no work site today.")
-    await db.execute(select(Employee.id).where(Employee.id == person.id).with_for_update())
     digest = hashlib.sha256(data.model_dump_json().encode()).hexdigest()
     new_id: uuid.UUID | None = await db.scalar(
         insert(Punch)

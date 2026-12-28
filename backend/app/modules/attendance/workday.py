@@ -16,6 +16,7 @@ from app.modules.company import settings
 from app.modules.workplace import schedule
 
 NEAR = timedelta(hours=1)  # this close to the end or the start of a shift, people are changing over
+EARLY = timedelta(hours=2)  # nobody comes earlier than this for the next shift while the last one goes on
 
 
 @dataclass(frozen=True)
@@ -41,14 +42,18 @@ class Earlier:
 
 
 def day_of_in(at: datetime, windows: Sequence[Window], earlier: Sequence[Earlier] = ()) -> date | None:
-    """The day whose shift starts nearest. Coming back from a break in the middle of a night shift is not
-    a new day, also when the next shift starts soon."""
+    """The day whose shift starts nearest. Not a new day: coming back from a break, also one during overtime,
+    and coming very late to a shift that is still running."""
     fits = [w for w in windows if w.holds(at)]
     if not fits:
         return None
-    first = fits[0]
-    if at < first.end - NEAR and any(p.day == first.day for p in earlier):
+    first, following = fits[0], fits[1:]
+    mine = [p.at for p in earlier if p.day == first.day]
+    if mine and at < first.end - NEAR:
         return first.day
+    if following and at < following[0].start - EARLY:
+        if at < first.end or (mine and at - max(mine) <= EARLY):
+            return first.day
     return min(fits, key=lambda w: abs(w.start - at)).day
 
 
@@ -71,13 +76,16 @@ def day_of_out(
 def day_now(
     at: datetime, windows: Sequence[Window], earlier: Sequence[Earlier], longest: timedelta
 ) -> date | None:
-    """The day to show on the phone: the open shift, until the next one is about to start."""
+    """The day to show on the phone: the open shift. When its end was forgotten, the next one takes over
+    an hour before it starts, but never while people are still leaving the open one."""
     coming = day_of_in(at, windows, earlier)
     last = max(earlier, key=lambda p: p.at, default=None)
     if last is None or last.kind != "in" or at - last.at > longest:
         return coming
     begins = next((w.start for w in windows if w.day == coming), None)
-    return coming if begins and at >= begins - NEAR else last.day
+    ends = next((w.end for w in windows if w.day == last.day), None)
+    leaving = ends is not None and at < ends + NEAR
+    return coming if begins and at >= begins - NEAR and not leaving else last.day
 
 
 async def _windows(db: AsyncSession, employee_id: uuid.UUID, at: datetime) -> list[Window]:

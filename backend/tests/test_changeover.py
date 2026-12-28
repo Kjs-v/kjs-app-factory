@@ -1,5 +1,7 @@
 """Changing from a night shift to a morning shift: every punch lands on its own day."""
 
+import asyncio
+import uuid
 from datetime import date, datetime, time, timedelta
 
 import pytest
@@ -45,6 +47,8 @@ NIGHT = Earlier(D, "in", at(D, 21, 55))
         (C, B, at(NEXT, 14, 20), NEXT),
         (B, A, at(NEXT, 6, 25), NEXT),
         (C, A, at(NEXT, 0, 30), D),  # late for the night
+        (C, A, at(NEXT, 2, 30), D),  # very late, and nearer to the morning
+        (B, A, at(NEXT, 5), NEXT),
         (C, C, at(NEXT, 6, 25), D),
         (A, A, at(NEXT, 6, 25), NEXT),
     ],
@@ -58,6 +62,13 @@ def test_back_from_a_break_is_not_a_new_day():
     seen = [NIGHT, Earlier(D, "out", at(NEXT, 3, 30))]
     assert day_of_in(at(NEXT, 4), windows, seen) == D
     assert day_of_in(at(NEXT, 6, 33), windows, [*seen, Earlier(D, "out", at(NEXT, 6, 31))]) == NEXT
+
+
+def test_back_from_a_break_during_overtime():
+    windows = [window(D, *B), window(NEXT, *A)]
+    seen = [Earlier(D, "in", at(D, 14, 30)), Earlier(D, "out", at(NEXT, 1, 45))]
+    assert day_of_in(at(NEXT, 2, 15), windows, seen) == D
+    assert day_of_in(at(NEXT, 6, 20), windows, seen) == NEXT
 
 
 def test_out_closes_the_open_shift():
@@ -81,7 +92,12 @@ def test_out_without_an_in_goes_to_the_shift_that_ends_nearest():
 def test_the_phone_shows_the_open_shift_until_the_next_one():
     windows = [window(D, *C), window(NEXT, *A)]
     assert day_now(at(NEXT, 5), windows, [NIGHT], LONGEST) == D
-    assert day_now(at(NEXT, 6, 20), windows, [NIGHT], LONGEST) == NEXT
+    # Still inside: the button must say "out", also when somebody else entered the punch-in
+    assert day_now(at(NEXT, 6, 35), windows, [NIGHT], LONGEST) == D
+    left = Earlier(D, "out", at(NEXT, 6, 36))
+    assert day_now(at(NEXT, 6, 37), windows, [NIGHT, left], LONGEST) == NEXT
+    forgotten = Earlier(D, "in", at(D, 14, 30))
+    assert day_now(at(NEXT, 6, 20), [window(D, *B), window(NEXT, *A)], [forgotten], LONGEST) == NEXT
     assert day_now(at(NEXT, 12), [window(D, *C), window(NEXT, *C)], [NIGHT], LONGEST) == D
 
 
@@ -166,3 +182,41 @@ async def test_the_database_refuses_a_correction_over_24_hours(world, db):
     )
     with pytest.raises(IntegrityError):
         await db.flush()
+
+
+async def test_the_same_hours_are_not_corrected_onto_two_days(world):
+    await morning_from(world, world.nightly, NEXT)
+    clock.set_for_tests(india(D, 20, 55))
+    await world.nightly.punch("in")
+    clock.set_for_tests(india(NEXT, 6, 2))
+    await world.nightly.punch("out")
+    clock.set_for_tests(india(NEXT, 15))
+
+    async def ask(hour: int, minute: int):
+        body = {
+            "day": str(NEXT),
+            "asked_in": india(NEXT, hour, minute).isoformat(),
+            "asked_out": india(NEXT, 14).isoformat(),
+            "reason": "Forgot to punch",
+        }
+        return await world.nightly.post("/corrections", json=body)
+
+    assert (await ask(1, 35)).json()["code"] == "wrong_day"
+    assert (await ask(6, 3)).status_code == 201
+
+
+async def test_in_and_out_at_the_same_moment_stay_on_one_day(world):
+    """The phone sends the waiting punch-in while the supervisor enters the punch-out."""
+    await morning_from(world, world.nightly, NEXT)
+    clock.set_for_tests(india(NEXT, 6, 5))
+    body = {
+        "client_event_id": str(uuid.uuid4()),
+        "employee_id": str(world.nightly.id),
+        "kind": "out",
+        "reason": "Phone is broken",
+    }
+    await asyncio.gather(
+        world.nightly.punch("in", at=india(D, 20, 55), offline=True),
+        world.boss.post("/punches/assisted", json=body),
+    )
+    assert [p["kind"] for p in (await world.nightly.day(D))["punches"]] == ["in", "out"]

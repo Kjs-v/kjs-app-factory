@@ -139,6 +139,21 @@ async def photo(db: AsyncSession, me: Me, punch_id: uuid.UUID) -> bytes:
     return data
 
 
+async def _no_overlap(
+    db: AsyncSession, employee_id: uuid.UUID, day: date, start: datetime, end: datetime | None
+) -> None:
+    """The same hours must not count on two days."""
+    near = [day - timedelta(days=1), day + timedelta(days=1)]
+    q = select(AttendanceDay.day).where(
+        AttendanceDay.employee_id == employee_id,
+        AttendanceDay.day.in_(near),
+        AttendanceDay.first_in < (end or start),
+        AttendanceDay.last_out > start,
+    )
+    if other := await db.scalar(q.limit(1)):
+        raise bad("wrong_day", f"These times overlap the work on {other:%d %b}. Correct that day first.")
+
+
 async def ask_correction(db: AsyncSession, me: Me, body: CorrectionIn) -> uuid.UUID:
     today = clock.today()
     limit = (await settings.load(db))["attendance.correction_days"]
@@ -156,6 +171,7 @@ async def ask_correction(db: AsyncSession, me: Me, body: CorrectionIn) -> uuid.U
         raise bad("wrong_day", "The time in doesn't belong to this day's shift.")
     await _lock_person(db, me.id)
     await _month_open(db, me.id, body.day)
+    await _no_overlap(db, me.id, body.day, body.asked_in, body.asked_out)
     if await db.scalar(
         select(Correction.id).where(
             Correction.employee_id == me.id, Correction.day == body.day, Correction.state == "pending"
@@ -191,6 +207,7 @@ async def decide_correction(db: AsyncSession, me: Me, correction_id: uuid.UUID, 
         raise bad("reason_needed", "Please say why you reject this request.")
     if body.approve:
         await _month_open(db, person.id, row.day, gone_ok=True)
+        await _no_overlap(db, person.id, row.day, row.asked_in, row.asked_out)
         for kind, at in (("in", row.asked_in), ("out", row.asked_out)):
             if at is not None:
                 db.add(
