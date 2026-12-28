@@ -38,7 +38,11 @@ async def work_on(db: AsyncSession, employee_id: uuid.UUID, day: date) -> Work |
     plan = await schedule.plan(db, employee_id, day)
     if plan is None or plan.version is None:
         return None
-    q = select(Site, Shift.name).where(Site.id == plan.work.site_id, Shift.id == plan.work.shift_id)
+    q = (
+        select(Site, Shift.name)
+        .join(Shift, Shift.id == plan.work.shift_id)
+        .where(Site.id == plan.work.site_id)
+    )
     site, shift_name = (await db.execute(q)).one()
     return Work(plan.work, site, shift_name, plan.version)
 
