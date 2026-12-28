@@ -4,11 +4,12 @@ from datetime import date, datetime, time, timedelta
 
 import pytest
 from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.exc import IntegrityError
 
 from app.core import clock
 from app.core.clock import INDIA
 from app.core.db import SessionLocal
-from app.models import workplace
+from app.models import attendance, workplace
 from app.modules.attendance.rules import opens_at
 from app.modules.attendance.workday import Earlier, Window, day_now, day_of_in, day_of_out
 from tests.conftest import india
@@ -151,3 +152,17 @@ async def test_a_correction_may_be_longer_than_16_hours(world):
 
     assert (await ask(india(NEXT, 5, 30))).json()["code"] == "bad_times"
     assert (await ask(india(NEXT, 3))).status_code < 300
+
+
+async def test_the_database_refuses_a_correction_over_24_hours(world, db):
+    db.add(
+        attendance.Correction(
+            employee_id=world.worker.id,
+            day=D,
+            asked_in=india(D, 9),
+            asked_out=india(NEXT, 9, 1),
+            reason="Too long",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        await db.flush()
