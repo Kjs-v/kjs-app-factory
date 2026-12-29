@@ -14,6 +14,7 @@ from app.modules.attendance import days
 from app.modules.attendance.models import AttendanceDay, Correction, MonthLock, Punch, PunchPhoto, PunchReview
 from app.modules.attendance.punching import REVIEW, supervisor_of
 from app.modules.attendance.schemas import CorrectionIn, DecisionIn, MonthLockIn
+from app.modules.attendance.workday import could_start
 from app.modules.audit import service as audit
 from app.modules.company import settings
 from app.modules.employees import service as employees
@@ -138,9 +139,25 @@ async def photo(db: AsyncSession, me: Me, punch_id: uuid.UUID) -> bytes:
     return data
 
 
+async def _no_overlap(
+    db: AsyncSession, employee_id: uuid.UUID, day: date, start: datetime, end: datetime | None
+) -> None:
+    """The same hours must not count on two days."""
+    near = [day - timedelta(days=1), day + timedelta(days=1)]
+    q = select(AttendanceDay.day).where(
+        AttendanceDay.employee_id == employee_id,
+        AttendanceDay.day.in_(near),
+        AttendanceDay.first_in < (end or start),
+        AttendanceDay.last_out > start,
+    )
+    if other := await db.scalar(q.limit(1)):
+        raise bad("wrong_day", f"These times overlap the work on {other:%d %b}. Correct that day first.")
+
+
 async def ask_correction(db: AsyncSession, me: Me, body: CorrectionIn) -> uuid.UUID:
     today = clock.today()
     limit = (await settings.load(db))["attendance.correction_days"]
+    longest = (await settings.load(db, body.day))["attendance.max_shift_hours"]
     if body.day > today:
         raise bad("future", "This day hasn't happened yet.")
     if body.day < today - timedelta(days=limit):
@@ -148,12 +165,13 @@ async def ask_correction(db: AsyncSession, me: Me, body: CorrectionIn) -> uuid.U
     now = clock.now()
     if body.asked_in > now or (body.asked_out and body.asked_out > now):
         raise bad("future", "The times can't be in the future.")
-    if body.asked_out and not body.asked_in < body.asked_out <= body.asked_in + timedelta(hours=16):
-        raise bad("bad_times", "Out must be after in, and at most 16 hours later.")
-    if await days.work_day(db, me.id, body.asked_in) != body.day:
+    if body.asked_out and not body.asked_in < body.asked_out <= body.asked_in + timedelta(hours=longest):
+        raise bad("bad_times", f"Out must be after in, and at most {longest} hours later.")
+    if not await could_start(db, me.id, body.day, body.asked_in):
         raise bad("wrong_day", "The time in doesn't belong to this day's shift.")
     await _lock_person(db, me.id)
     await _month_open(db, me.id, body.day)
+    await _no_overlap(db, me.id, body.day, body.asked_in, body.asked_out)
     if await db.scalar(
         select(Correction.id).where(
             Correction.employee_id == me.id, Correction.day == body.day, Correction.state == "pending"
@@ -189,6 +207,7 @@ async def decide_correction(db: AsyncSession, me: Me, correction_id: uuid.UUID, 
         raise bad("reason_needed", "Please say why you reject this request.")
     if body.approve:
         await _month_open(db, person.id, row.day, gone_ok=True)
+        await _no_overlap(db, person.id, row.day, row.asked_in, row.asked_out)
         for kind, at in (("in", row.asked_in), ("out", row.asked_out)):
             if at is not None:
                 db.add(

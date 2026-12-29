@@ -17,3 +17,6 @@ One line each: what, why it can wait, what would make it urgent.
 13. Final look of both apps: today's screens are a clean template, with all colours in `web/src/app/globals.css` and `mobile/src/core/theme.ts`.
 14. A phone clock changed while offline is found often, not always (the phone's own counter stands still while it sleeps). That is why offline punches wait for a supervisor. Keep `attendance.offline_needs_review` on.
 15. `npm audit` shows warnings for two build tools inside Expo (`plist`, `minimatch`). They are not part of the app. Update with the next Expo version.
+16. A forgotten punch-out can be closed by the next day's punch-out when that day's punch-in was forgotten too, up to 20 hours. Overtime approval will show it. Urgent if it happens often before that.
+17. Between 19 and 20 hours after the shift started, somebody still at work can get "a punch is missing". It goes away with the punch-out.
+18. Without network and without saved data, the big button offers "in" after 16 hours inside. "Out" is one tap below. Not raised on purpose: with 20 hours, people who forgot to punch out would be offered "out" the next morning.

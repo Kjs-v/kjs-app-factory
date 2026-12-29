@@ -51,7 +51,10 @@ RULES: dict[str, Rule] = {
         "Two punches of the same kind this close together count as one.",
     ),
     "attendance.max_shift_hours": Rule(
-        whole(8, 24), 16, "Longest shift (hours)", "A longer time between in and out becomes 'punch missing'."
+        whole(8, 24),
+        20,
+        "Longest shift (hours)",
+        "Shift and overtime together. A longer time between in and out becomes 'punch missing'.",
     ),
     "attendance.day_opens_hours_before": Rule(
         whole(1, 10),

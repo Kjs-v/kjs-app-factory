@@ -18,7 +18,6 @@ from app.modules.attendance.rules import (
     ShiftTimes,
     calculate,
     is_over,
-    opens_at,
 )
 from app.modules.company import settings
 from app.modules.employees.models import Assignment, Employee
@@ -43,21 +42,6 @@ SAVED = (
 
 def days_between(start: date, end: date) -> list[date]:
     return [start + timedelta(days=i) for i in range((end - start).days + 1)]
-
-
-async def work_day(db: AsyncSession, employee_id: uuid.UUID, at: datetime) -> date:
-    """Which day a punch belongs to: the day whose shift it falls in."""
-    local = at.astimezone(clock.INDIA).date()
-    around = [local + timedelta(days=i) for i in (-1, 0, 1)]
-    planned = await schedule.plans(db, [employee_id], around[0], around[-1])
-    before = (await settings.load(db, local))["attendance.day_opens_hours_before"]
-    for day in around:
-        plan = planned.get((employee_id, day))
-        if plan and plan.version:
-            begins = opens_at(day, plan.version.start_time, before)
-            if begins <= at < begins + timedelta(days=1):
-                return day
-    return local
 
 
 async def everyone(db: AsyncSession, start: date, end: date) -> Sequence[uuid.UUID]:

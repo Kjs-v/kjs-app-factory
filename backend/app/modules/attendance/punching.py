@@ -21,6 +21,7 @@ from app.core.storage import get_storage
 from app.modules.attendance import days
 from app.modules.attendance.models import MonthLock, Punch, PunchAttempt, PunchLocation, PunchPhoto
 from app.modules.attendance.schemas import AssistIn, PunchAnswer, PunchIn, PunchOut, RefusedIn
+from app.modules.attendance.workday import work_day
 from app.modules.audit import service as audit
 from app.modules.company import settings
 from app.modules.employees import service as employees
@@ -225,7 +226,7 @@ async def _turn(case: Case, front: engine.Reading, turned: bytes | None, block: 
 async def note_refusal(db: AsyncSession, me: Me, data: RefusedIn) -> None:
     if me.device_id is None:
         raise AppError(403, "phone_only", "Punch from your registered phone.")
-    work = await employees.work_on(db, me.id, await days.work_day(db, me.id, clock.now()))
+    work = await employees.work_on(db, me.id, await work_day(db, me.id, clock.now(), data.kind))
     db.add(PunchAttempt(**data.model_dump(), employee_id=me.id, site_id=work.site.id if work else None))
     await db.commit()
 
@@ -246,7 +247,7 @@ async def submit(
     if data.offline and (first := await _refused(db, me, data)):
         flags |= {"refused_before", first.code}  # the supervisor sees that it was refused, and why
     rules = await settings.load(db)
-    day = await days.work_day(db, me.id, at)
+    day = await work_day(db, me.id, at, data.kind)
     work = await employees.work_on(db, me.id, day)
     case = Case(live=live, at=at, site=work.site if work else None, flags=flags)
     _place(case, data)
@@ -283,6 +284,8 @@ async def submit(
             )
     # One lock order everywhere: the person, then the day. Two punches at once wait for each other here
     await db.execute(select(Employee.id).where(Employee.id == me.id).with_for_update())
+    # Again, now that nobody else can add a punch: the day depends on the punches before this one
+    day = await work_day(db, me.id, at, data.kind)
     if case.site and await db.scalar(
         select(MonthLock.id).where(MonthLock.site_id == case.site.id, MonthLock.month == day.replace(day=1))
     ):
@@ -359,11 +362,11 @@ async def assist(db: AsyncSession, me: Me, data: AssistIn) -> PunchAnswer:
     if person.status == "left":
         raise bad("left", "This person has left.")
     now = clock.now()
-    day = await days.work_day(db, person.id, now)
+    await db.execute(select(Employee.id).where(Employee.id == person.id).with_for_update())
+    day = await work_day(db, person.id, now, data.kind)
     work = await employees.work_on(db, person.id, day)
     if work is None:
         raise bad("no_site", "This person has no work site today.")
-    await db.execute(select(Employee.id).where(Employee.id == person.id).with_for_update())
     digest = hashlib.sha256(data.model_dump_json().encode()).hexdigest()
     new_id: uuid.UUID | None = await db.scalar(
         insert(Punch)
